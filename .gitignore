@@ -1,0 +1,57 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build outputs
+out/
+dist/
+release/
+generated/
+*.tsbuildinfo
+
+# Stale tsc artifacts (source lives in .ts files)
+electron/**/*.js
+electron/**/*.d.ts
+shared/**/*.js
+shared/**/*.d.ts
+electron.vite.config.js
+electron.vite.config.d.ts
+
+# Environment and local secrets (keep .env.example if one is added)
+.env
+.env.*
+!.env.example
+*.enc
+credentials.json
+**/secrets.json
+**/*-credentials.json
+
+# Local databases (request history, tokens, workspace data)
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+prisma/*.db*
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# Test
+coverage/
+
+# Electron
+*.exe
+*.dmg
+*.AppImage

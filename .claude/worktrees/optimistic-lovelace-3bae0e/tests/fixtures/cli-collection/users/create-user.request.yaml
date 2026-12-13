@@ -1,0 +1,20 @@
+id: create-user
+name: Create user
+method: POST
+url: '{{baseUrl}}/users'
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "{{name}}"
+    }
+auth:
+  type: inherit
+scripts:
+  tests: |
+    pm.test("created", () => pm.response.to.have.status(201))
+    pm.test("echoes the name", () => pm.expect(pm.response.json().name).to.equal(pm.environment.get("name")))
+    pm.environment.set("userId", String(pm.response.json().id))

@@ -1,0 +1,49 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build outputs
+out/
+dist/
+release/
+generated/
+*.tsbuildinfo
+
+# Stale tsc artifacts (source lives in .ts files)
+electron/**/*.js
+electron/**/*.d.ts
+shared/**/*.js
+shared/**/*.d.ts
+electron.vite.config.js
+electron.vite.config.d.ts
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# Test
+coverage/
+
+# Electron
+*.exe
+*.dmg
+*.AppImage
+
+# Command-line runner reports
+shurikly-reports/

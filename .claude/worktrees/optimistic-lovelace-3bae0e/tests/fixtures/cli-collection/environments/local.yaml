@@ -1,0 +1,9 @@
+id: local
+name: Local
+variables:
+  - key: baseUrl
+    value: http://127.0.0.1:4010
+  - key: name
+    value: Ada
+  - key: token
+    secret: true

@@ -1,0 +1,10 @@
+id: health
+name: Health
+method: GET
+url: '{{baseUrl}}/health'
+auth:
+  type: none
+scripts:
+  tests: |
+    pm.test("status is 200", () => pm.response.to.have.status(200))
+    pm.test("reports ok", () => pm.expect(pm.response.json().status).to.equal("ok"))

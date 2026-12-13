@@ -1,0 +1,14 @@
+formatVersion: 1
+id: cli-fixture
+name: CLI Fixture
+description: Collection used by the command-line runner tests and the CI smoke run.
+auth:
+  type: bearer
+  bearerToken: '{{token}}'
+headers:
+  - key: X-Client
+    value: shurikly-cli
+requests:
+  - health
+folders:
+  - users

@@ -1,0 +1,13 @@
+id: get-user
+name: Get user
+method: GET
+url: '{{baseUrl}}/users/:id'
+pathParams:
+  - key: id
+    value: '{{userId}}'
+auth:
+  type: inherit
+scripts:
+  tests: |
+    pm.test("found", () => pm.response.to.have.status(200))
+    pm.test("sent the bearer token", () => pm.expect(pm.response.json().authorized).to.equal(true))
