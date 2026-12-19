@@ -73,7 +73,7 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cm6-graphql": "^0.2.2",
-    "electron-updater": "^6.8.9",
+    "electron-updater": "^6.8.11",
     "form-data": "^4.0.6",
     "framer-motion": "^12.42.2",
     "graphql": "^16.11.0",
