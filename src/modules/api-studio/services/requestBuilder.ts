@@ -9,6 +9,7 @@ import type {
   ResolvedHttpRequest
 } from '../types/api.types'
 import { isSignedAuthType } from '../types/api.types'
+import { splitQuery } from '@shared/lib/importers/common'
 import { applyAuth, enabledEntries } from './authHandler'
 import { applyParentInheritance, createInheritAuth } from './inheritance'
 import { toGraphQLHttpRequest } from './graphql/prepare'
@@ -48,23 +49,7 @@ export function createEmptyRequest(name = 'New Request', options?: { inheritAuth
 
 /** Splits a raw URL into a base (no query string) and its parsed query params. */
 export function splitUrlAndParams(url: string): { base: string; params: KeyValuePair[] } {
-  const queryIndex = url.indexOf('?')
-  if (queryIndex === -1) return { base: url, params: [] }
-
-  const base = url.slice(0, queryIndex)
-  const query = url.slice(queryIndex + 1)
-  const params: KeyValuePair[] = []
-  for (const part of query.split('&')) {
-    if (!part) continue
-    const [key, value = ''] = part.split('=')
-    params.push({
-      id: uuidv4(),
-      key: decodeURIComponent(key),
-      value: decodeURIComponent(value),
-      enabled: true
-    })
-  }
-  return { base, params }
+  return splitQuery(url)
 }
 
 /** Builds the display-only `base?a=1&b=2` URL for the URL bar preview. */
@@ -90,20 +75,47 @@ export function resolveRequest(request: ApiRequest, options?: ResolveOptions): R
   const effective = applyParentInheritance(request, options?.collection)
   const wire = toGraphQLHttpRequest(effective)
   const baseHeaders = enabledEntries(wire.headers)
-  const baseParams = enabledEntries(wire.queryParams)
-  const { headers, params } = applyAuth(wire.auth, baseHeaders, baseParams)
+  const { headers, params } = applyAuth(wire.auth, baseHeaders, {})
+  const authParams = Object.keys(params)
+  if (wire.auth.type === 'jwt' && wire.auth.jwtAddTo === 'query') authParams.push(wire.auth.jwtQueryParam?.trim() || 'token')
 
   return {
     clientRequestId: uuidv4(),
     method: wire.method as HttpMethod,
-    url: applyPathParams(wire.url.split('?')[0], wire.pathParams ?? []),
+    url: buildWireUrl(wire, authParams),
     headers,
     params,
-    body: wire.method === 'GET' || wire.method === 'HEAD' ? createDefaultBody() : wire.body,
+    body: wire.body,
     timeoutMs: options?.timeoutMs ?? wire.timeoutMs,
     auth: isSignedAuthType(wire.auth.type) ? wire.auth : undefined,
     network: wire.network
   }
+}
+
+/** Readable characters that are safe in a query stay as typed; everything else is percent-encoded. */
+function encodeQueryPart(value: string): string {
+  return encodeURIComponent(value).replace(/%3A/g, ':').replace(/%24/g, '$').replace(/%2C/g, ',')
+}
+
+/**
+ * Path params filled in, then the query: what the URL itself carries (e.g. from `{{baseUrl}}`), kept
+ * exactly as written, followed by the enabled Params rows, repeated keys included. A key listed in the
+ * Params table, or set by auth, wins over the same key in the URL.
+ */
+function buildWireUrl(request: ApiRequest, authParams: string[]): string {
+  const [withoutFragment] = request.url.split('#')
+  const queryIndex = withoutFragment.indexOf('?')
+  const base = queryIndex === -1 ? withoutFragment : withoutFragment.slice(0, queryIndex)
+  const listed = new Set([...request.queryParams.map((p) => p.key), ...authParams])
+  const fromUrl = queryIndex === -1 ? [] : withoutFragment.slice(queryIndex + 1).split('&')
+  const query = [
+    ...fromUrl.filter((part) => part && !listed.has(splitQuery(`?${part}`).params[0]?.key ?? '')),
+    ...request.queryParams
+      .filter((p) => p.enabled && p.key.trim() && !authParams.includes(p.key))
+      .map((p) => `${encodeQueryPart(p.key)}=${encodeQueryPart(p.value)}`)
+  ].join('&')
+  const url = applyPathParams(base, request.pathParams ?? [])
+  return query ? `${url}?${query}` : url
 }
 
 const COLON_PATH_PARAM = /(?<=\/):([A-Za-z_][\w]*)/g

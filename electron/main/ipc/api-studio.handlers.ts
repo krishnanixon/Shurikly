@@ -63,7 +63,7 @@ export function registerApiStudioHandlers(getMainWindow: () => BrowserWindow | n
   validatedHandle(IPC_CHANNELS.API_STUDIO_SEND_REQUEST, [schema.object({
     clientRequestId: ipcSchemas.id,
     method: schema.literal('GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'),
-    url: schema.string({ min: 1, max: 32_768 }),
+    url: schema.string({ min: 1, max: 1_000_000 }),
     headers: schema.record(schema.string({ max: 1_000_000 }), { maxKeys: 1_000 }),
     params: schema.record(schema.string({ max: 1_000_000 }), { maxKeys: 1_000 }),
     body: schema.unknown(),

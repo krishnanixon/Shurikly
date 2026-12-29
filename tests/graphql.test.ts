@@ -197,7 +197,7 @@ describe('GraphQL execution', () => {
 
     const get = resolveRequest({ ...rest, method: 'GET' })
     expect(get.method).toBe('GET')
-    expect(get.body.type).toBe('none')
+    expect(get.body).toEqual({ type: 'json', content: '{"a":1}' })
   })
 
   it('separates HTTP status from GraphQL errors', () => {

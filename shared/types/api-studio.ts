@@ -293,8 +293,10 @@ export interface ApiExecutionResult {
 export interface ResolvedHttpRequest {
   clientRequestId: string
   method: HttpMethod
+  /** Complete URL, query string included. */
   url: string
   headers: Record<string, string>
+  /** Query parameters added by auth (an API key, a JWT), appended to `url`. */
   params: Record<string, string>
   body: RequestBody
   timeoutMs?: number
