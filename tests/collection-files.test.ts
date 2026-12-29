@@ -366,6 +366,33 @@ describe('collection files: Node adapter', () => {
     expect(Object.keys(files)).toContain('users/broken.request.yaml')
   })
 
+  it('keeps a request whose file name differs only in case', async () => {
+    dir = mkdtempSync(join(tmpdir(), 'shurikly-collection-'))
+    mkdirSync(join(dir, 'Auth'))
+    writeFileSync(join(dir, 'Auth/Login.request.yaml'), 'id: old')
+    writeFileSync(join(dir, 'Ping.request.yaml'), 'id: old')
+    const files = { 'auth/login.request.yaml': 'id: login', 'ping.request.yaml': 'id: ping' }
+    await writeCollectionDirectory(dir, files)
+    const { files: after } = await readCollectionDirectory(dir)
+    expect(Object.fromEntries(Object.entries(after).map(([path, text]) => [path.toLowerCase(), text]))).toEqual(files)
+    expect(Object.keys(after)).toContain('ping.request.yaml')
+  })
+
+  it('does not give a new request the name of a broken file in another case', () => {
+    const { collection } = fixture()
+    collection.requests = [{ ...collection.requests[0], name: 'Login', folderId: null }]
+    const files = serializeCollection(collection, [], { reservedPaths: ['Login.request.yaml'] })
+    expect(Object.keys(files)).toContain('login-2.request.yaml')
+  })
+
+  it('writes nothing when the folder is not what the caller expected', async () => {
+    dir = mkdtempSync(join(tmpdir(), 'shurikly-collection-'))
+    writeFileSync(join(dir, 'pulled.request.yaml'), 'id: pulled')
+    const result = await writeCollectionDirectory(dir, { 'mine.request.yaml': 'id: mine' }, { expected: {} })
+    expect(result).toEqual({ written: [], deleted: [], changedOnDisk: { 'pulled.request.yaml': 'id: pulled' } })
+    expect(existsSync(join(dir, 'mine.request.yaml'))).toBe(false)
+  })
+
   it('rejects paths outside the folder', async () => {
     dir = mkdtempSync(join(tmpdir(), 'shurikly-collection-'))
     await expect(writeCollectionDirectory(dir, { '../x.request.yaml': 'id: x' })).rejects.toThrow('Unsafe')

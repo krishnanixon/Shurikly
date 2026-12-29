@@ -1,8 +1,8 @@
 /** @vitest-environment happy-dom */
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CollectionFiles } from '@shared/lib/collection-files'
 import { readCollectionDirectory, writeCollectionDirectory } from '@shared/lib/collection-files/node'
 
@@ -164,5 +164,95 @@ describe('collection folder live sync', () => {
     expect(billing.folder).toEqual({ path: other })
     expect(billing.folders.map((f) => f.name)).toEqual(['invoices'])
     expect(billing.requests[0].folderId).toBe('dir:invoices')
+  })
+
+  describe('without losing work', () => {
+    const work = join(root, 'work')
+    const collectionFile = join(work, 'shurikly.collection.yaml')
+    const id = 'work'
+    const local = () => useApiStudioStore.getState().collections.find((c) => c.id === id)!
+    const status = () => sync.useCollectionFolderStatus.getState().byId[id]
+    const onDisk = () => readFileSync(collectionFile, 'utf8')
+    const editDisk = (from: string, to: string) => writeFileSync(collectionFile, onDisk().replace(from, to))
+    const restart = (whileClosed: () => void) => {
+      stop()
+      whileClosed()
+      stop = sync.startCollectionFolderSync()
+    }
+
+    beforeEach(async () => {
+      if (local()) {
+        sync.forgetCollectionFolder(id)
+        useApiStudioStore.setState((s) => ({ collections: s.collections.filter((c) => c.id !== id) }))
+      }
+      rmSync(work, { recursive: true, force: true })
+      await writeCollectionDirectory(work, {
+        'shurikly.collection.yaml': 'formatVersion: 1\nid: work\nname: Original\nrequests:\n  - ping\n',
+        'ping.request.yaml': 'id: ping\nname: Ping\nmethod: GET\nurl: /ping\n'
+      })
+      nextPick = work
+      expect(await sync.openFolderAsCollection()).toBe(id)
+    })
+
+    it('writes edits that never reached the folder before the restart', async () => {
+      restart(() => useApiStudioStore.getState().renameCollection(id, 'Edited here'))
+      await vi.waitFor(() => expect(onDisk()).toContain('name: Edited here'), { timeout: 3000 })
+      expect(local().name).toBe('Edited here')
+      expect(status().conflict).toBeUndefined()
+    })
+
+    it('loads folder changes made while the app was closed', async () => {
+      restart(() => editDisk('Original', 'Pulled'))
+      await vi.waitFor(() => expect(local().name).toBe('Pulled'))
+      expect(status().conflict).toBeUndefined()
+    })
+
+    it('asks after a restart when both sides changed', async () => {
+      restart(() => {
+        useApiStudioStore.getState().renameCollection(id, 'Edited here')
+        editDisk('Original', 'Pulled')
+      })
+      await vi.waitFor(() => expect(status().conflict).toBe(true))
+      expect(local().name).toBe('Edited here')
+      expect(onDisk()).toContain('Pulled')
+      sync.resolveConflict(id, 'local')
+      await vi.waitFor(() => expect(onDisk()).toContain('Edited here'))
+    })
+
+    it('takes the folder when the workspace itself is older than the last sync', async () => {
+      const { collections, folderSync } = useApiStudioStore.getState()
+      useApiStudioStore.getState().renameCollection(id, 'Newer')
+      await vi.waitFor(() => expect(onDisk()).toContain('Newer'), { timeout: 3000 })
+      restart(() => useApiStudioStore.setState({ collections, folderSync }))
+      await vi.waitFor(() => expect(local().name).toBe('Newer'))
+      expect(onDisk()).toContain('Newer')
+    })
+
+    it('does not delete files that arrived before the watcher noticed them', async () => {
+      const pulled = join(work, 'pulled.request.yaml')
+      writeFileSync(pulled, 'id: pulled\nname: Pulled\nmethod: GET\nurl: /pulled\n')
+      useApiStudioStore.getState().renameCollection(id, 'Edited here')
+      await vi.waitFor(() => expect(status().conflict).toBe(true), { timeout: 3000 })
+      expect(existsSync(pulled)).toBe(true)
+      expect(local().name).toBe('Edited here')
+    })
+
+    it('saves without asking when only the formatting changed on disk', async () => {
+      writeFileSync(collectionFile, `# a comment\n${onDisk()}`)
+      useApiStudioStore.getState().renameCollection(id, 'Edited here')
+      await vi.waitFor(() => expect(onDisk()).toContain('Edited here'), { timeout: 3000 })
+      expect(status().conflict).toBeUndefined()
+    })
+
+    it('keeps saving while a broken file sits in the folder', async () => {
+      writeFileSync(join(work, 'broken.request.yaml'), 'name: [oops\n')
+      await pushDiskChange(work)
+      for (const name of ['First', 'Second']) {
+        useApiStudioStore.getState().renameCollection(id, name)
+        await vi.waitFor(() => expect(onDisk()).toContain(name), { timeout: 3000 })
+      }
+      expect(status().conflict).toBeUndefined()
+      expect(readFileSync(join(work, 'broken.request.yaml'), 'utf8')).toBe('name: [oops\n')
+    })
   })
 })

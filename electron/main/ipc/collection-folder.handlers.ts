@@ -73,7 +73,8 @@ export function registerCollectionFolderHandlers(getMainWindow: () => BrowserWin
         path: ipcSchemas.path,
         files: filesSchema,
         protectedPaths: pathListSchema,
-        createIfMissing: schema.optional(filesSchema)
+        createIfMissing: schema.optional(filesSchema),
+        expected: schema.optional(filesSchema)
       })
     ],
     async (_event, input) => {
@@ -81,7 +82,8 @@ export function registerCollectionFolderHandlers(getMainWindow: () => BrowserWin
         return success(
           await collectionFoldersService.write(input.path, input.files, {
             protectedPaths: input.protectedPaths,
-            createIfMissing: input.createIfMissing
+            createIfMissing: input.createIfMissing,
+            expected: input.expected
           })
         )
       } catch (error) {

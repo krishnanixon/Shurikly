@@ -4,6 +4,10 @@ All notable product changes and behavior changes are recorded here.
 
 ## Unreleased
 
+- Fixed: collections saved in a folder could lose work. Restarting replaced edits that had not reached
+  the folder yet, a save could delete files that `git pull` had just added, and on macOS and Windows a
+  request file named with capitals (`Login.request.yaml`) could be deleted. Shurikly now checks the
+  folder before every save and after a restart, and asks when both sides changed.
 - Fixed: comparing a code scan with a branch or tag could fail on Windows with "outside repository".
 - Fixed: when the workspace could not be saved, the app only logged it and the work was lost on quit.
   It now shows an error with **Retry** until a save succeeds. History no longer keeps a copy of the
