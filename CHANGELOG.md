@@ -4,6 +4,7 @@ All notable product changes and behavior changes are recorded here.
 
 ## Unreleased
 
+- Fixed: comparing a code scan with a branch or tag could fail on Windows with "outside repository".
 - Fixed: AI Engineer showed the test suite, run results and stats of a different collection than
   the one selected, so **Run safe tests** could run another API's tests. Everything on the page now
   follows the selected collection, and an unanalyzed collection shows a guided **Analyze API** step.

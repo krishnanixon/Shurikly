@@ -3,8 +3,6 @@
  * working tree: `git ls-tree` lists them, one `git cat-file --batch` process streams their contents.
  */
 import { execFile, spawn } from 'child_process'
-import { realpathSync } from 'fs'
-import { relative, sep } from 'path'
 import { promisify } from 'util'
 import { SKIPPED_DIRS } from './project-walker'
 
@@ -71,7 +69,8 @@ export async function readFilesAtRef(
   const commit = (await git(top, ['rev-parse', '--verify', '--quiet', '--end-of-options', `${ref}^{commit}`]).catch(() => '')).trim()
   if (!commit) throw new Error(`"${ref}" is not a branch, tag or commit in this repository`)
 
-  const prefix = relative(realpathSync(top), realpathSync(root)).split(sep).join('/')
+  // Ask git rather than comparing paths: on Windows one side can be a short name (RUNNER~1).
+  const prefix = (await git(root, ['rev-parse', '--show-prefix'])).trim().replace(/\/$/, '')
   const listed = (await git(top, ['ls-tree', '-r', '-z', '--name-only', commit, '--', prefix || '.'])).split('\0').filter(Boolean)
   const wanted: Array<{ repoPath: string; path: string }> = []
   let truncated = false

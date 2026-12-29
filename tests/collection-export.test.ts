@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { execFileSync } from 'child_process'
+import { execFileSync, spawnSync } from 'child_process'
 import { mkdtempSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
@@ -21,8 +21,11 @@ function collection(): ApiCollection {
   return { id: 'c1', name: 'Users API', description: '', folders: [], requests: [get, post] } as unknown as ApiCollection
 }
 
+// Windows has no `unzip`; the writer itself is the same on every OS.
+const hasUnzip = !spawnSync('unzip', ['-v']).error
+
 describe('docx writer', () => {
-  it('writes a valid zip that unzip can list', () => {
+  it.skipIf(!hasUnzip)('writes a valid zip that unzip can list', () => {
     const bytes = markdownToDocx('# Title\n\nHello **world** and `code`.\n\n- one\n- two\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n```\ncurl x\n```', {
       title: 'T',
       watermark: WATERMARK
@@ -44,7 +47,7 @@ describe('docx writer', () => {
     expect(body).toContain('1. ')
   })
 
-  it('zipStore round-trips content', () => {
+  it.skipIf(!hasUnzip)('zipStore round-trips content', () => {
     const dir = mkdtempSync(join(tmpdir(), 'zip-'))
     const file = join(dir, 'a.zip')
     writeFileSync(file, zipStore([{ name: 'x.txt', data: 'héllo' }]))
