@@ -15,7 +15,6 @@ import { logger } from '../infra/logger.service'
 import { bugReportService } from '../infra/bug-report.service'
 import { assistantReply } from '../ai/assistant'
 import { workspaceStore } from '../infra/workspace-store'
-import { WORKSPACE_PAYLOAD_MAX_CHARS } from '@shared/lib/workspace-document'
 import { registerApiStudioHandlers } from './api-studio.handlers'
 import { registerMockServerHandlers } from './mock-server.handlers'
 import { registerAiEngineerHandlers } from './ai-engineer.handlers'
@@ -298,7 +297,7 @@ export function registerIpcHandlers(getMainWindow: () => BrowserWindow | null): 
 
   ipcMain.handle(IPC_CHANNELS.WORKSPACE_SAVE, (_e, payload: unknown) => {
     try {
-      if (typeof payload !== 'string' || payload.length > WORKSPACE_PAYLOAD_MAX_CHARS) {
+      if (typeof payload !== 'string') {
         return failure('Invalid workspace payload')
       }
       return success(workspaceStore.save(payload))
@@ -309,7 +308,7 @@ export function registerIpcHandlers(getMainWindow: () => BrowserWindow | null): 
 
   ipcMain.on(IPC_CHANNELS.WORKSPACE_SAVE_SYNC, (event, payload: unknown) => {
     try {
-      if (typeof payload !== 'string' || payload.length > WORKSPACE_PAYLOAD_MAX_CHARS) {
+      if (typeof payload !== 'string') {
         event.returnValue = { success: false, error: 'Invalid workspace payload' }
         return
       }

@@ -1,4 +1,4 @@
-import type { ApiHistoryEntry } from '../types/api-studio'
+import type { ApiHistoryEntry, ApiRequest } from '../types/api-studio'
 import { redactRequest } from './redact-secrets'
 
 /** Hard cap for the serialized workspace sent over IPC and written to disk. */
@@ -43,9 +43,14 @@ export function prepareWorkspacePersistState<T extends { history?: ApiHistoryEnt
   return {
     ...stripped,
     history: stripped.history.map((entry) =>
-      entry?.request ? { ...entry, request: redactRequest(entry.request) } : entry
+      entry?.request ? { ...entry, request: withoutGraphQLSchema(redactRequest(entry.request)) } : entry
     )
   }
+}
+
+/** A schema can be megabytes, and history would store a copy per run. It can be fetched again. */
+function withoutGraphQLSchema(request: ApiRequest): ApiRequest {
+  return request.graphql?.schema ? { ...request, graphql: { ...request.graphql, schema: undefined } } : request
 }
 
 /** Sanitize a Zustand `{ state, version }` blob before it is written. */

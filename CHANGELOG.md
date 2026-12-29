@@ -5,6 +5,11 @@ All notable product changes and behavior changes are recorded here.
 ## Unreleased
 
 - Fixed: comparing a code scan with a branch or tag could fail on Windows with "outside repository".
+- Fixed: when the workspace could not be saved, the app only logged it and the work was lost on quit.
+  It now shows an error with **Retry** until a save succeeds. History no longer keeps a copy of the
+  GraphQL schema per run, which could push a workspace over the size limit.
+- Fixed: if the system keychain was locked, the app opened an empty workspace and renamed the real
+  files as corrupt. It now leaves them untouched and shows an error with **Retry**.
 - Fixed: AI Engineer showed the test suite, run results and stats of a different collection than
   the one selected, so **Run safe tests** could run another API's tests. Everything on the page now
   follows the selected collection, and an unanalyzed collection shows a guided **Analyze API** step.

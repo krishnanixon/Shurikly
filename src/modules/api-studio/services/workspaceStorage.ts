@@ -1,4 +1,5 @@
 import type { PersistStorage, StateStorage, StorageValue } from 'zustand/middleware'
+import { toast } from 'sonner'
 import { prepareWorkspacePersistState, sanitizePersistBlob, type WorkspaceLoadResult } from '@shared/lib/workspace-document'
 
 const SAVE_DELAY_MS = 400
@@ -18,6 +19,20 @@ export function consumeWorkspaceLoadMeta(): WorkspaceLoadResult | null {
   return meta
 }
 
+const SAVE_ERROR_TOAST = 'workspace-save-error'
+
+/** Stays up until a save succeeds: everything since the last good save is lost on quit. */
+function reportSaveError(message: string): void {
+  toast.error('Your changes are not being saved', {
+    id: SAVE_ERROR_TOAST,
+    description: message,
+    duration: Infinity,
+    action: { label: 'Retry', onClick: flushAsync }
+  })
+}
+
+const errorMessage = (error: unknown): string => (error instanceof Error ? error.message : 'Failed to save workspace')
+
 const materialize = (value: string | (() => string)): string => (typeof value === 'string' ? value : value())
 
 function flushAsync(): void {
@@ -26,8 +41,8 @@ function flushAsync(): void {
   try {
     value = materialize(pending)
   } catch (error) {
-    pending = null
     console.error('Could not serialize workspace', error)
+    reportSaveError(errorMessage(error))
     return
   }
   const rev = ++revision
@@ -45,8 +60,16 @@ function flushAsync(): void {
     .catch(() => undefined)
     .then(async () => {
       if (rev !== revision) return
-      const res = await api.save(value)
-      if (!res.success) console.error(res.error ?? 'Failed to save workspace')
+      try {
+        const res = await api.save(value)
+        if (!res.success) throw new Error(res.error ?? 'Failed to save workspace')
+        toast.dismiss(SAVE_ERROR_TOAST)
+      } catch (error) {
+        console.error('Could not save workspace', error)
+        // Keep it for Retry and for the save on quit, unless a newer edit is already waiting.
+        if (rev === revision) pending ??= value
+        reportSaveError(errorMessage(error))
+      }
     })
 }
 
