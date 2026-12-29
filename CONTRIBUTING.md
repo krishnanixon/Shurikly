@@ -91,7 +91,7 @@ labelled `good first issue` too.
 
 ## Pull requests
 
-1. Fork the repo and create a branch from `main` (`fix/…`, `feat/…`, `docs/…`).
+1. Fork the repo and create a branch from `master` (`fix/…`, `feat/…`, `docs/…`).
 2. Keep the change focused. Unrelated refactors belong in their own PR.
 3. Add or update tests in `tests/` for behavior changes.
 4. Run `npm run verify` and `npm run lint` locally; CI runs the same checks on
