@@ -173,7 +173,9 @@ export interface ElectronAPI {
       files: CollectionFiles
       protectedPaths?: string[]
       createIfMissing?: CollectionFiles
-    }) => Promise<IpcResult<{ written: string[]; deleted: string[] }>>
+      /** What the app last saw on disk. If that changed, nothing is written and `changedOnDisk` is returned. */
+      expected?: CollectionFiles
+    }) => Promise<IpcResult<{ written: string[]; deleted: string[]; changedOnDisk?: CollectionFiles }>>
     watch: (path: string) => Promise<IpcResult>
     unwatch: (path: string) => Promise<IpcResult>
     /** Stop watching and revoke access (the files stay on disk). */

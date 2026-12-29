@@ -115,6 +115,11 @@ interface ApiStudioState {
   runner: RunnerState
   runnerAbort: boolean
   workspaceSplit: WorkspaceSplit
+  /**
+   * Collection id → fingerprint of its folder at the last sync. Saved with the collections, so a
+   * restart can tell which side changed even if the last workspace save was lost.
+   */
+  folderSync: Record<string, string>
   setWorkspaceSplit: (split: WorkspaceSplit) => void
 
   // Environments
@@ -401,6 +406,7 @@ export const useApiStudioStore = create<ApiStudioState>()(
       runner: { isRunning: false, progress: null, report: null },
       runnerAbort: false,
       workspaceSplit: 'vertical',
+      folderSync: {},
 
       setWorkspaceSplit: (split) => set({ workspaceSplit: split }),
 
@@ -1594,6 +1600,7 @@ export const useApiStudioStore = create<ApiStudioState>()(
           activeEnvironmentId: state.activeEnvironmentId,
           activeTabId: state.activeTabId,
           workspaceSplit: state.workspaceSplit,
+          folderSync: state.folderSync,
           // Persist drafts across restarts, but never transient in-flight state.
           tabs: state.tabs.map((t) => ({
             ...t,

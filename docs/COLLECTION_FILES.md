@@ -17,6 +17,8 @@ Collections that are not linked to a folder are stored as before, in the encrypt
 - Shurikly watches the folder. When files change outside the app (`git pull`, `git checkout`, an editor), the collection reloads:
   - Open tabs with unsaved edits keep their drafts. Clean tabs show the new version.
   - If the collection has local changes that have not been written yet, nothing is replaced. A prompt asks you to **Load from disk** or **Keep mine** (which overwrites the folder with your version).
+  - Every save first checks that the folder is still as Shurikly last saw it. If it isn't, nothing is written or deleted and the same rules apply.
+- After a restart, Shurikly compares both sides with the last sync. If only the folder changed, it is loaded; if only your copy changed, it is written; if both changed, you get the same prompt.
 - A file that fails to parse (a merge conflict marker, a typo) is reported with a warning icon on the collection and skipped. Every other request still loads. Shurikly never overwrites or deletes a file it could not read, so you can fix it in your editor; it loads on the next save.
 - If `shurikly.collection.yaml` itself is missing or unreadable, or the folder has been moved, saving pauses and the warning icon explains why. The last loaded copy stays usable.
 

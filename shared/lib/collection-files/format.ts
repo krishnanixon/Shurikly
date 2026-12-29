@@ -71,7 +71,8 @@ export function slugify(name: string, fallback: string): string {
 
 /** Hands out `slug`, `slug-2`, `slug-3`… so siblings never share a file name. */
 export function createSlugAllocator(reserved: string[] = []): (name: string, fallback: string) => string {
-  const used = new Set(reserved)
+  // macOS and Windows treat `Login` and `login` as one file, so a reserved name blocks both.
+  const used = new Set(reserved.map((name) => name.toLowerCase()))
   return (name, fallback) => {
     const base = slugify(name, fallback)
     let candidate = base

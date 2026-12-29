@@ -9,6 +9,7 @@ import {
   type CollectionFiles,
   type ParsedCollectionFolder
 } from '@shared/lib/collection-files'
+import { hashText } from '@shared/lib/code-scanner/fingerprint'
 import type { ApiCollection, ApiEnvironment } from '@shared/types/api-studio'
 import { useApiStudioStore } from '../stores/apiStudioStore'
 
@@ -84,6 +85,20 @@ function sameFiles(a: CollectionFiles | null, b: CollectionFiles): boolean {
   return keys.length === Object.keys(a).length && keys.every((key) => a[key] === b[key])
 }
 
+function fingerprint(files: CollectionFiles): string {
+  const text = JSON.stringify(Object.keys(files).sort().map((path) => [path, files[path]]))
+  return `${text.length}:${hashText(text)}`
+}
+
+/** Remember (or forget) what the workspace and the folder last agreed on. */
+function setSynced(collectionId: string, files: CollectionFiles | null): void {
+  const { [collectionId]: current, ...rest } = useApiStudioStore.getState().folderSync
+  const next = files ? fingerprint(files) : undefined
+  if (next !== current) useApiStudioStore.setState({ folderSync: next ? { ...rest, [collectionId]: next } : rest })
+}
+
+const conflictToastId = (collectionId: string): string => `folder-conflict-${collectionId}`
+
 function canonical(parsed: ParsedCollectionFolder, protectedPaths: string[]): CollectionFiles {
   return serializeCollection(parsed.collection!, parsed.environments, { reservedPaths: protectedPaths })
 }
@@ -102,6 +117,19 @@ function hasLocalChanges(link: Link): boolean {
   if (!collection) return false
   const files = serializeCollection(collection, environmentsOf(link.collectionId), { reservedPaths: link.protectedPaths })
   return !sameFiles(link.lastFiles, files)
+}
+
+/** At startup: which side changed since the last sync, going by the fingerprint saved with the workspace. */
+function changedWhileClosed(link: Link, parsed: ParsedCollectionFolder, errorPaths: string[]): 'disk' | 'local' | 'both' {
+  const collection = collectionOf(link.collectionId)
+  if (!collection) return 'disk'
+  const disk = fingerprint(canonical(parsed, errorPaths))
+  const environments = environmentsOf(link.collectionId)
+  const synced = useApiStudioStore.getState().folderSync[link.collectionId]
+  // Files that broke since the last sync change the names given out, so try both ways.
+  const local = [[], errorPaths].map((reservedPaths) => fingerprint(serializeCollection(collection, environments, { reservedPaths })))
+  if (local.includes(disk) || (synced && local.includes(synced))) return 'disk'
+  return synced === disk ? 'local' : 'both'
 }
 
 function dirtyTabCount(collectionId: string): number {
@@ -128,6 +156,8 @@ function apply(link: Link, files: CollectionFiles, parsed: ParsedCollectionFolde
   if (changed) useApiStudioStore.getState().applyCollectionFolder(collection, parsed.environments)
   link.seenCollection = collectionOf(link.collectionId) ?? null
   link.seenEnvironments = environmentsOf(link.collectionId)
+  setSynced(link.collectionId, link.lastFiles)
+  toast.dismiss(conflictToastId(link.collectionId))
   setStatus(link.collectionId, { path: link.path, errors: parsed.errors, fatal: undefined, conflict: undefined })
 
   if (announce && changed) {
@@ -176,6 +206,22 @@ function receive(link: Link, files: CollectionFiles, mode: 'initial' | 'external
     askAboutConflict(link, files)
     return
   }
+  if (mode === 'initial') {
+    const changed = changedWhileClosed(link, parsed, errorPaths)
+    if (changed === 'both') {
+      askAboutConflict(link, files)
+      return
+    }
+    if (changed === 'local') {
+      // Edits that never reached the folder last time: write them now.
+      link.protectedPaths = errorPaths
+      link.diskFiles = files
+      link.lastFiles = canonical(parsed, errorPaths)
+      setStatus(link.collectionId, { path: link.path, errors: parsed.errors })
+      scheduleWrite(link)
+      return
+    }
+  }
   apply(link, files, parsed, mode !== 'initial')
 }
 
@@ -187,6 +233,7 @@ function askAboutConflict(link: Link, files: CollectionFiles): void {
   setStatus(link.collectionId, { conflict: true })
   const name = collectionOf(link.collectionId)?.name ?? 'Collection'
   toast.warning(`"${name}" changed on disk while you had unsaved changes`, {
+    id: conflictToastId(link.collectionId),
     description: 'Load the folder version, or keep yours and overwrite the folder. Nothing is lost until you choose.',
     duration: Infinity,
     action: { label: 'Load from disk', onClick: () => resolveConflict(link.collectionId, 'disk') },
@@ -206,9 +253,12 @@ export function resolveConflict(collectionId: string, keep: 'disk' | 'local'): v
   link.pendingDisk = null
   link.paused = false
   link.diskFiles = files
+  // Files that broke while the question was open are still not ours to overwrite.
+  const { errors } = parse(link, files)
+  link.protectedPaths = errors.map((error) => error.path)
   // Force a full write over whatever is on disk now.
   link.lastFiles = null
-  setStatus(collectionId, { conflict: undefined })
+  setStatus(collectionId, { conflict: undefined, errors })
   void flush(link)
 }
 
@@ -234,16 +284,22 @@ async function flush(link: Link): Promise<void> {
     outgoing[path] = link.lastFiles?.[path] === text && link.diskFiles[path] !== undefined ? link.diskFiles[path] : text
   }
 
+  let changedOnDisk: CollectionFiles | undefined
   const write = (async () => {
     const res = await folders.write({
       path: link.path,
       files: outgoing,
       protectedPaths: link.protectedPaths,
-      createIfMissing: link.createReadme ? { [README_FILE]: collectionReadme(collection.name) } : undefined
+      createIfMissing: link.createReadme ? { [README_FILE]: collectionReadme(collection.name) } : undefined,
+      expected: link.diskFiles
     })
-    if (res.success) {
+    if (res.success && res.data?.changedOnDisk) {
+      changedOnDisk = res.data.changedOnDisk
+    } else if (res.success) {
+      const untouched = link.protectedPaths.filter((path) => link.diskFiles[path] !== undefined)
       link.lastFiles = files
-      link.diskFiles = outgoing
+      link.diskFiles = { ...outgoing, ...Object.fromEntries(untouched.map((path) => [path, link.diskFiles[path]])) }
+      setSynced(link.collectionId, files)
       link.createReadme = false
       setStatus(link.collectionId, { saveError: undefined })
     } else {
@@ -257,6 +313,11 @@ async function flush(link: Link): Promise<void> {
     await write
   } finally {
     link.writing = null
+  }
+  if (changedOnDisk && links.get(link.collectionId) === link) {
+    receive(link, changedOnDisk, 'external')
+    // Only the formatting differed, so there was nothing to ask: save again on top of it.
+    if (!link.paused) scheduleWrite(link)
   }
 }
 
@@ -314,7 +375,10 @@ function reconcile(): void {
   const linked = new Map(collections.filter((c) => c.folder?.path).map((c) => [c.id, c]))
   for (const link of [...links.values()]) {
     const collection = linked.get(link.collectionId)
-    if (!collection || collection.folder!.path !== link.path) detach(link)
+    if (!collection || collection.folder!.path !== link.path) {
+      detach(link)
+      setSynced(link.collectionId, null)
+    }
   }
   for (const collection of linked.values()) {
     const link = links.get(collection.id)
@@ -429,6 +493,7 @@ export async function saveCollectionToFolder(collectionId: string): Promise<stri
   if (previous) {
     if (previous.writing) await previous.writing
     detach(previous)
+    setSynced(collectionId, null)
     if (previous.path !== path) void folders.forget(previous.path)
   }
   const existing = await folders.read(path)
@@ -450,6 +515,7 @@ export function unlinkCollectionFolder(collectionId: string): void {
   const link = links.get(collectionId)
   const path = link?.path ?? collectionOf(collectionId)?.folder?.path
   if (link) detach(link)
+  setSynced(collectionId, null)
   if (path) void api()?.forget(path)
   useApiStudioStore.getState().unlinkCollectionFolder(collectionId)
 }
@@ -470,6 +536,7 @@ export function revealCollectionFolder(collectionId: string): void {
 export function forgetCollectionFolder(collectionId: string): void {
   const link = links.get(collectionId)
   if (link) detach(link)
+  setSynced(collectionId, null)
   const path = collectionOf(collectionId)?.folder?.path
   if (path) void api()?.forget(path)
 }

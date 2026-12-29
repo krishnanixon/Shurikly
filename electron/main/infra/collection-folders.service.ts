@@ -110,7 +110,7 @@ export class CollectionFoldersService {
     if (watched) watched.writing += 1
     try {
       const result = await writeCollectionDirectory(root, files, options)
-      if (watched) watched.snapshot = snapshotOf((await readCollectionDirectory(root)).files)
+      if (watched) watched.snapshot = snapshotOf(result.changedOnDisk ?? (await readCollectionDirectory(root)).files)
       return result
     } finally {
       if (watched) watched.writing -= 1

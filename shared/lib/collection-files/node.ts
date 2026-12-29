@@ -102,11 +102,35 @@ export interface WriteCollectionDirectoryOptions {
   protectedPaths?: string[]
   /** Written only when the file does not exist yet (e.g. README.md). */
   createIfMissing?: CollectionFiles
+  /** What the caller last saw on disk. If the folder differs now, nothing is written. */
+  expected?: CollectionFiles
 }
 
 export interface WriteCollectionDirectoryResult {
   written: string[]
   deleted: string[]
+  /** The folder no longer matched `expected`: its contents now. Nothing was written. */
+  changedOnDisk?: CollectionFiles
+}
+
+/** Compares contents, ignoring the case of paths: on macOS and Windows a file can keep its old spelling. */
+function sameContents(a: CollectionFiles, b: CollectionFiles): boolean {
+  const entries = (files: CollectionFiles): string =>
+    JSON.stringify(
+      Object.entries(files)
+        .map(([path, text]) => `${path.toLowerCase()}\0${text}`)
+        .sort()
+    )
+  return entries(a) === entries(b)
+}
+
+async function isSameFile(a: string, b: string): Promise<boolean> {
+  try {
+    const [first, second] = await Promise.all([fs.stat(a, { bigint: true }), fs.stat(b, { bigint: true })])
+    return first.ino === second.ino && first.dev === second.dev
+  } catch {
+    return false
+  }
 }
 
 /**
@@ -126,6 +150,9 @@ export async function writeCollectionDirectory(
   const protectedPaths = new Set(options.protectedPaths ?? [])
   await fs.mkdir(root, { recursive: true })
   const { files: existing } = await readCollectionDirectory(root)
+  if (options.expected && !sameContents(existing, options.expected)) {
+    return { written: [], deleted: [], changedOnDisk: existing }
+  }
 
   const written: string[] = []
   for (const path of paths.sort()) {
@@ -134,9 +161,16 @@ export async function writeCollectionDirectory(
     written.push(path)
   }
 
+  const keptByLowerCase = new Map(paths.map((path) => [path.toLowerCase(), path]))
   const deleted: string[] = []
   for (const path of Object.keys(existing).sort()) {
     if (path in files || protectedPaths.has(path)) continue
+    // On a case-insensitive disk, `Login.request.yaml` can be the `login.request.yaml` just written.
+    const kept = keptByLowerCase.get(path.toLowerCase())
+    if (kept && (await isSameFile(join(root, path), join(root, kept)))) {
+      await fs.rename(join(root, path), join(root, kept))
+      continue
+    }
     await fs.rm(join(root, path), { force: true })
     deleted.push(path)
     if (path.includes('/')) await removeEmptyDirs(root, path.slice(0, path.lastIndexOf('/')))
