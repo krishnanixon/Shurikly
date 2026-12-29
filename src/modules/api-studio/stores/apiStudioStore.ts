@@ -1576,7 +1576,13 @@ export const useApiStudioStore = create<ApiStudioState>()(
       migrate: (persisted, version) =>
         prepareWorkspacePersistState(migrateWorkspaceState(persisted, version) as { history?: ApiHistoryEntry[] }),
       onRehydrateStorage: () => (_state, error) => {
-        if (error) toast.error(error instanceof Error ? error.message : 'Could not load the workspace')
+        if (!error) return
+        toast.error('Could not load the workspace', {
+          id: 'workspace-load-error',
+          description: error instanceof Error ? error.message : undefined,
+          duration: Infinity,
+          action: { label: 'Retry', onClick: () => void useApiStudioStore.persist.rehydrate() }
+        })
       },
       // Kept cheap: it runs on every state change. File bytes and history secrets are
       // stripped later, when the debounced save serializes the state.

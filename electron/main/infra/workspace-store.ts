@@ -22,6 +22,7 @@ interface Envelope {
 type ReadResult =
   | { status: 'missing' }
   | { status: 'corrupt' }
+  | { status: 'locked' }
   | { status: 'newer' }
   | { status: 'ok'; payload: string; encrypted: boolean }
 
@@ -80,8 +81,13 @@ export class WorkspaceStore {
     }
 
     const backup = this.readEnvelope(backupPath)
+    // An encrypted backup that opens proves the keychain works, so only then is the file itself damaged.
+    const keychainWorks = backup.status === 'ok' && backup.encrypted
+    if ((primary.status === 'locked' && !keychainWorks) || backup.status === 'locked') {
+      throw this.lockedError()
+    }
     if (backup.status === 'ok') {
-      if (primary.status === 'corrupt') this.quarantine(primaryPath)
+      if (primary.status === 'corrupt' || primary.status === 'locked') this.quarantine(primaryPath)
       this.restorePrimary(backupPath, primaryPath)
       return { payload: backup.payload, source: 'backup', restored: true, encrypted: backup.encrypted }
     }
@@ -96,7 +102,7 @@ export class WorkspaceStore {
       throw new Error('Workspace payload is empty')
     }
     if (payload.length > WORKSPACE_PAYLOAD_MAX_CHARS) {
-      throw new Error('Workspace is too large to save')
+      throw new Error('Workspace is too large to save. Clear the request history or remove large request bodies.')
     }
 
     let parsed: unknown
@@ -117,6 +123,7 @@ export class WorkspaceStore {
       if (existing.status === 'newer') {
         throw new Error('This workspace was saved by a newer version of Shurikly. It was left untouched.')
       }
+      if (existing.status === 'locked') throw this.lockedError()
       if (existing.status === 'ok') copyFileSync(primaryPath, backupPath)
       if (existing.status === 'corrupt') this.quarantine(primaryPath)
     }
@@ -141,14 +148,25 @@ export class WorkspaceStore {
         return { status: 'corrupt' }
       }
       if (raw.version > FILE_VERSION) return { status: 'newer' }
-      const payload = raw.encrypted
-        ? safeStorage.decryptString(Buffer.from(raw.payload, 'base64'))
-        : raw.payload
+      let payload = raw.payload
+      if (raw.encrypted) {
+        try {
+          payload = safeStorage.decryptString(Buffer.from(raw.payload, 'base64'))
+        } catch {
+          return { status: 'locked' }
+        }
+      }
       JSON.parse(payload)
       return { status: 'ok', payload, encrypted: raw.encrypted }
     } catch {
       return { status: 'corrupt' }
     }
+  }
+
+  private lockedError(): Error {
+    return new Error(
+      `Your workspace could not be decrypted, so it was left untouched. Unlock the system keychain and retry. The file is ${this.filePath()}`
+    )
   }
 
   private atomicWrite(path: string, contents: string): void {

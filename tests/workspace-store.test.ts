@@ -4,7 +4,8 @@ import { join } from 'path'
 import { tmpdir } from 'os'
 
 const electronState = vi.hoisted(() => ({
-  encryptionAvailable: true
+  encryptionAvailable: true,
+  keychainLocked: false
 }))
 
 vi.mock('electron', () => ({
@@ -14,6 +15,7 @@ vi.mock('electron', () => ({
     getSelectedStorageBackend: () => 'dpapi',
     encryptString: (value: string) => Buffer.from(`encrypted:${value}`, 'utf8'),
     decryptString: (value: Buffer) => {
+      if (electronState.keychainLocked) throw new Error('Keychain is locked')
       const text = value.toString('utf8')
       if (!text.startsWith('encrypted:')) throw new Error('Invalid ciphertext')
       return text.slice('encrypted:'.length)
@@ -63,6 +65,7 @@ describe('WorkspaceStore', () => {
   beforeEach(() => {
     root = mkdtempSync(join(tmpdir(), 'shurikly-workspace-'))
     electronState.encryptionAvailable = true
+    electronState.keychainLocked = false
     store = new WorkspaceStore(
       () => root,
       () => electronState.encryptionAvailable
@@ -140,5 +143,48 @@ describe('WorkspaceStore', () => {
     expect(loaded.encrypted).toBe(false)
     expect(loaded.payload).toContain(REDACTED)
     expect(loaded.payload).not.toContain('plain-token')
+  })
+
+  it('leaves the files untouched when the keychain is locked, and loads them once it is unlocked', () => {
+    store.save(persistBlob('first'))
+    store.save(persistBlob('second'))
+    const data = join(root, 'data')
+    const before = readdirSync(data).map((name) => [name, readFileSync(join(data, name), 'utf8')])
+
+    electronState.keychainLocked = true
+    const relaunched = new WorkspaceStore(
+      () => root,
+      () => true
+    )
+    expect(() => relaunched.load()).toThrow(/could not be decrypted/)
+    expect(() => relaunched.save(persistBlob('overwrite'))).toThrow(/could not be decrypted/)
+    expect(readdirSync(data).map((name) => [name, readFileSync(join(data, name), 'utf8')])).toEqual(before)
+
+    electronState.keychainLocked = false
+    expect(relaunched.load().source).toBe('primary')
+  })
+
+  it('restores the backup when only the current file fails to decrypt', () => {
+    store.save(persistBlob('first'))
+    store.save(persistBlob('second'))
+    const primary = join(root, 'data', 'workspace.json')
+    const envelope = JSON.parse(readFileSync(primary, 'utf8')) as { payload: string }
+    writeFileSync(primary, JSON.stringify({ ...envelope, payload: 'ZGFtYWdlZA==' }), 'utf8')
+
+    expect(store.load().source).toBe('backup')
+    expect(readdirSync(join(root, 'data')).some((name) => name.includes('.corrupt-'))).toBe(true)
+  })
+
+  it('does not keep the GraphQL schema in history', () => {
+    const blob = JSON.parse(persistBlob('t')) as { state: { history: { request: Record<string, unknown> }[] } }
+    blob.state.history[0]!.request.graphql = {
+      query: '{ me }',
+      variables: '',
+      schema: { introspection: { marker: 'huge-schema' } }
+    }
+    store.save(JSON.stringify(blob))
+    const payload = store.load().payload
+    expect(payload).toContain('{ me }')
+    expect(payload).not.toContain('huge-schema')
   })
 })
