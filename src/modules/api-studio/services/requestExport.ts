@@ -3,11 +3,11 @@ import { PRODUCT_NAME } from '@shared/constants/product'
 import { redactCollection, redactRequest } from '@shared/lib/redact-secrets'
 import { stripFileBytes } from '@shared/lib/workspace-document'
 import type { ApiCollection, ApiRequest } from '../types/api.types'
-import { generateSnippet, SNIPPET_LANGUAGES, type SnippetLanguage } from './codeGenerator'
+import { buildFullUrl, generateSnippet, SNIPPET_LANGUAGES, type SnippetLanguage } from './codeGenerator'
 import { downloadBlob } from './download'
 import { applyParentInheritance } from './inheritance'
 import { exportToPostmanCollection } from './postman'
-import { resolveRequest } from './requestBuilder'
+import { resolveRequest, splitUrlAndParams } from './requestBuilder'
 
 /** Everything one request can be exported as: code to copy, or a file another tool imports. */
 export type RequestExportFormat = SnippetLanguage | 'postman' | 'har' | 'native'
@@ -70,10 +70,8 @@ function wrapAsCollection(request: ApiRequest): ApiCollection {
 
 function buildHar(request: ApiRequest): string {
   const resolved = resolveRequest(request)
-  const query = Object.entries(resolved.params)
-  const url = query.length
-    ? `${resolved.url}${resolved.url.includes('?') ? '&' : '?'}${query.map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join('&')}`
-    : resolved.url
+  const url = buildFullUrl(resolved.url, resolved.params)
+  const query = splitUrlAndParams(url).params
   const headers = Object.entries(resolved.headers).map(([name, value]) => ({ name, value }))
   const contentType = Object.entries(resolved.headers).find(([k]) => k.toLowerCase() === 'content-type')?.[1]
 
@@ -117,7 +115,7 @@ function buildHar(request: ApiRequest): string {
             url,
             httpVersion: 'HTTP/1.1',
             headers,
-            queryString: query.map(([name, value]) => ({ name, value })),
+            queryString: query.map(({ key, value }) => ({ name: key, value })),
             cookies: [],
             headersSize: -1,
             bodySize: typeof postData?.text === 'string' ? (postData.text as string).length : -1,

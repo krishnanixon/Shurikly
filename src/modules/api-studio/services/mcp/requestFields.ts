@@ -58,9 +58,10 @@ function withEditorRow(pairs: KeyValuePair[]): KeyValuePair[] {
 
 function mergePairs(primary: KeyValuePair[], extra: KeyValuePair[]): KeyValuePair[] {
   const merged = primary.filter((pair) => pair.key.trim())
+  const primaryKeys = new Set(merged.map((pair) => pair.key))
   for (const pair of extra) {
     if (!pair.key.trim()) continue
-    if (merged.some((item) => item.key === pair.key)) continue
+    if (primaryKeys.has(pair.key)) continue
     merged.push(pair)
   }
   return withEditorRow(merged)

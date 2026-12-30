@@ -20,6 +20,16 @@ function percentEncode(value: string): string {
   return encodeURIComponent(value).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)
 }
 
+/** Encoded and sorted by key, then value, as both OAuth 1.0 and AWS signatures require. */
+function sortedQuery(entries: [string, string][]): string {
+  const compare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
+  return entries
+    .map(([key, value]) => [percentEncode(key), percentEncode(value)] as const)
+    .sort((a, b) => compare(a[0], b[0]) || compare(a[1], b[1]))
+    .map(([key, value]) => `${key}=${value}`)
+    .join('&')
+}
+
 function randomHex(bytes = 8): string {
   return crypto.randomBytes(bytes).toString('hex')
 }
@@ -97,16 +107,7 @@ function applyOAuth1(
 
   const urlObj = new URL(url)
   const baseUrl = `${urlObj.protocol}//${urlObj.host}${urlObj.pathname}`
-  const allParams: Record<string, string> = { ...oauthParams }
-  urlObj.searchParams.forEach((value, key) => {
-    allParams[key] = value
-  })
-  for (const [key, value] of Object.entries(params)) allParams[key] = value
-
-  const paramString = Object.keys(allParams)
-    .sort()
-    .map((key) => `${percentEncode(key)}=${percentEncode(allParams[key])}`)
-    .join('&')
+  const paramString = sortedQuery([...Object.entries(oauthParams), ...urlObj.searchParams, ...Object.entries(params)])
   const baseString = `${method.toUpperCase()}&${percentEncode(baseUrl)}&${percentEncode(paramString)}`
   const signingKey = `${percentEncode(consumerSecret)}&${percentEncode(tokenSecret)}`
 
@@ -149,11 +150,7 @@ function applyAws(
     if (!urlObj.searchParams.has(key)) urlObj.searchParams.set(key, value)
   }
   const canonicalUri = urlObj.pathname || '/'
-  const canonicalQuery = [...urlObj.searchParams.entries()]
-    .map(([k, v]) => [percentEncode(k), percentEncode(v)] as const)
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-    .map(([k, v]) => `${k}=${v}`)
-    .join('&')
+  const canonicalQuery = sortedQuery([...urlObj.searchParams])
 
   const payload = payloadBuffer(body, data)
   const payloadHash = payload ? sha256Hex(payload) : 'UNSIGNED-PAYLOAD'
