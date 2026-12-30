@@ -30,7 +30,10 @@ export function applyVariableChanges(
   for (const [key, value] of Object.entries(after)) {
     if (key in before) continue
     changed = true
-    next.push({ id: uuidv4(), key, value, enabled: true })
+    // The key may have been added by hand while the script was running.
+    const index = next.findIndex((v) => v.enabled && v.key.trim() === key)
+    if (index >= 0) next[index] = { ...next[index], value }
+    else next.push({ id: uuidv4(), key, value, enabled: true })
   }
   return changed ? next : null
 }
