@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { v4 as uuidv4 } from 'uuid'
 import { toast } from 'sonner'
 import { useApiStudioStore } from '../stores/apiStudioStore'
-import { applyGeneratedRequest } from '../services/aiApply'
+import { applyGeneratedRequest, isPlaceholder } from '../services/aiApply'
 import { createEmptyKeyValue } from '../services/requestBuilder'
 import { buildDescriptionFromPayload } from '../services/requestDescription'
 import type { EnhanceApiRequestResult, GeneratedApiRequestResult } from '@shared/types/api-studio'
@@ -22,13 +22,11 @@ export function useApiStudioAi(tabId: string) {
   const env = environments.find((e) => e.id === activeEnvironmentId) ?? null
   const environmentKeys = env?.variables.filter((v) => v.enabled && v.key.trim()).map((v) => v.key) ?? []
 
-  function applyToTab(result: GeneratedApiRequestResult, asNewTab: boolean) {
-    const patch = applyGeneratedRequest(result)
-    if (asNewTab) {
-      openScratchTab(patch)
-      return
-    }
-    updateDraft(tabId, patch)
+  function applyToTab(result: GeneratedApiRequestResult, fromPrompt = false) {
+    // Read again: the request may have been edited while the model was answering.
+    const current = useApiStudioStore.getState().tabs.find((t) => t.id === tabId)?.request
+    if (!current) return
+    updateDraft(tabId, applyGeneratedRequest(result, { current, knownVariables: environmentKeys, fromPrompt }))
   }
 
   async function generateFromText(prompt: string, asNewTab: boolean) {
@@ -42,7 +40,8 @@ export function useApiStudioAi(tabId: string) {
         environmentKeys
       })
       if (!res.success || !res.data) throw new Error(res.error)
-      applyToTab(res.data, asNewTab)
+      if (asNewTab) openScratchTab(applyGeneratedRequest(res.data))
+      else applyToTab(res.data, true)
       toast.success(asNewTab ? 'Request generated in a new tab' : 'Request updated')
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Failed to generate request')
@@ -77,7 +76,7 @@ export function useApiStudioAi(tabId: string) {
   async function completeRequest() {
     const data = await enhance('complete')
     if (!data?.request) return
-    applyToTab({ request: data.request, notes: data.notes }, false)
+    applyToTab({ request: data.request, notes: data.notes })
     toast.success('Request completed with AI')
   }
 
@@ -105,8 +104,10 @@ export function useApiStudioAi(tabId: string) {
   async function suggestVariables() {
     const data = await enhance('variables')
     if (!data) return
-    if (data.request) applyToTab({ request: data.request, notes: data.notes }, false)
-    if (data.variables && data.variables.length > 0) {
+    if (data.request) applyToTab({ request: data.request, notes: data.notes })
+    // Secrets are hidden from the model, so its "value" for one is a placeholder. The request keeps the real one.
+    const suggested = (data.variables ?? []).filter((v) => !v.value || !isPlaceholder(v.value, environmentKeys))
+    if (suggested.length > 0) {
       if (!env) {
         toast.message('No active environment', {
           description: 'Request was updated with {{variables}}. Create an environment to store values.'
@@ -114,7 +115,7 @@ export function useApiStudioAi(tabId: string) {
       } else {
         const existingKeys = new Set(env.variables.map((v) => v.key))
         const merged = [...env.variables]
-        for (const variable of data.variables) {
+        for (const variable of suggested) {
           const key = variable.key.trim()
           if (!key || existingKeys.has(key)) continue
           existingKeys.add(key)
@@ -122,7 +123,7 @@ export function useApiStudioAi(tabId: string) {
         }
         if (merged[merged.length - 1]?.key.trim()) merged.push(createEmptyKeyValue())
         updateEnvironmentVariables(env.id, merged)
-        toast.success(`Added ${data.variables.length} variable${data.variables.length === 1 ? '' : 's'} to ${env.name}`)
+        toast.success(`Added ${suggested.length} variable${suggested.length === 1 ? '' : 's'} to ${env.name}`)
       }
     } else {
       toast.message('No new variables suggested')
@@ -213,7 +214,7 @@ export function useApiStudioAi(tabId: string) {
         projectId: projectId ?? null
       })
       if (!res.success || !res.data) throw new Error(res.error)
-      applyToTab(res.data, false)
+      applyToTab(res.data)
       toast.success('Request updated with AI suggestions')
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Failed to fix request')
