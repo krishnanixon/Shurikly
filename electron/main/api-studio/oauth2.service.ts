@@ -2,10 +2,10 @@
  * OAuth2 authorization code flow for API Studio — opens a local callback window.
  */
 import { BrowserWindow } from 'electron'
-import axios from 'axios'
 import { randomUUID } from 'node:crypto'
 import type { OAuth2AuthorizeInput, OAuth2TokenInput, OAuth2TokenResult } from '@shared/types/api-studio'
 import { logger } from '../infra/logger.service'
+import { httpClientService } from './http-client.service'
 
 export class OAuth2Service {
   async authorize(
@@ -109,28 +109,37 @@ export class OAuth2Service {
       params.set('password', input.password ?? '')
     }
 
-    const response = await axios.post(input.tokenUrl, params.toString(), {
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      timeout: 30_000,
-      validateStatus: () => true
+    // Sent like any other request, so the proxy, CA and client certificate settings apply.
+    const response = await httpClientService.execute({
+      clientRequestId: randomUUID(),
+      method: 'POST',
+      url: input.tokenUrl,
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+      params: {},
+      body: { type: 'text', content: params.toString() },
+      timeoutMs: 30_000,
+      network: { disableCookies: true }
     })
+    if (response.status === 0) throw new Error(response.networkError?.title ?? response.error ?? 'Token request failed')
 
-    if (response.status < 200 || response.status >= 300) {
-      const detail =
-        typeof response.data === 'object' && response.data && 'error_description' in response.data
-          ? String((response.data as { error_description?: string }).error_description)
-          : `Token exchange failed (${response.status})`
-      throw new Error(detail)
-    }
-
-    const data = response.data as {
+    let data: {
       access_token?: string
       refresh_token?: string
       expires_in?: number
       token_type?: string
+      error_description?: string
+    } | null = null
+    try {
+      data = JSON.parse(response.data)
+    } catch {
+      // Not JSON: reported below by status, or as a missing token.
     }
 
-    if (!data.access_token) throw new Error('No access_token in token response')
+    if (response.status < 200 || response.status >= 300) {
+      throw new Error(data?.error_description ?? `Token exchange failed (${response.status})`)
+    }
+
+    if (!data?.access_token) throw new Error('No access_token in token response')
 
     return {
       accessToken: data.access_token,

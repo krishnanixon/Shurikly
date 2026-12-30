@@ -7,6 +7,8 @@ import { cn } from '@/shared/lib/utils'
 import { SecretInput } from '../SecretInput'
 import { ExpandableField } from '../ExpandableField'
 import { AUTH_TYPE_OPTIONS, authTypeLabel } from '../../services/authTypes'
+import { enabledVariableMap, substituteAuth } from '../../services/environment'
+import { useApiStudioStore } from '../../stores/apiStudioStore'
 import type {
   AuthType,
   HawkAlgorithm,
@@ -45,30 +47,51 @@ export function AuthTab({ auth, onChange, inherit }: AuthTabProps) {
   const selected = auth.type === 'inherit' && !inherit ? 'none' : auth.type
   const grantType: OAuth2GrantType = auth.oauth2GrantType ?? 'authorization_code'
 
+  /** The auth settings to send, with `{{variables}}` filled in. `null` when one is not defined. */
+  function resolveAuth(): RequestAuth | null {
+    const { environments, activeEnvironmentId } = useApiStudioStore.getState()
+    const active = environments.find((e) => e.id === activeEnvironmentId)
+    const resolved = substituteAuth(auth, enabledVariableMap(active?.variables ?? []))
+    const sent = [
+      resolved.oauth2TokenUrl,
+      resolved.oauth2ClientId,
+      resolved.oauth2ClientSecret,
+      resolved.oauth2Scope,
+      ...(grantType === 'authorization_code' ? [resolved.oauth2AuthUrl, resolved.oauth2RedirectUri] : []),
+      ...(grantType === 'password' ? [resolved.oauth2Username, resolved.oauth2Password] : [])
+    ]
+    const missing = sent.join('\n').match(/\{\{\s*[\w.-]+\s*\}\}/)
+    if (!missing) return resolved
+    toast.error(`${missing[0]} is not defined in the active environment`)
+    return null
+  }
+
   async function handleOAuthToken() {
-    const grant = auth.oauth2GrantType ?? 'authorization_code'
+    const grant = grantType
+    const sent = resolveAuth()
+    if (!sent) return
     if (grant === 'authorization_code') {
-      await handleAuthorizationCode()
+      await handleAuthorizationCode(sent)
       return
     }
-    if (!auth.oauth2TokenUrl || !auth.oauth2ClientId) {
+    if (!sent.oauth2TokenUrl || !sent.oauth2ClientId) {
       toast.error('Token URL and Client ID are required')
       return
     }
-    if (grant === 'password' && !auth.oauth2Username?.trim()) {
+    if (grant === 'password' && !sent.oauth2Username?.trim()) {
       toast.error('Username is required for password grant')
       return
     }
     setOauthLoading(true)
     try {
       const tokenRes = await window.electronAPI.apiStudio.oauth2.exchangeToken({
-        tokenUrl: auth.oauth2TokenUrl,
-        clientId: auth.oauth2ClientId,
-        clientSecret: auth.oauth2ClientSecret,
+        tokenUrl: sent.oauth2TokenUrl,
+        clientId: sent.oauth2ClientId,
+        clientSecret: sent.oauth2ClientSecret,
         grantType: grant,
-        username: auth.oauth2Username,
-        password: auth.oauth2Password,
-        scope: auth.oauth2Scope
+        username: sent.oauth2Username,
+        password: sent.oauth2Password,
+        scope: sent.oauth2Scope
       })
       if (!tokenRes.success || !tokenRes.data) {
         toast.error(tokenRes.error ?? 'Token request failed')
@@ -86,36 +109,36 @@ export function AuthTab({ auth, onChange, inherit }: AuthTabProps) {
     }
   }
 
-  async function handleAuthorizationCode() {
-    if (!auth.oauth2AuthUrl || !auth.oauth2ClientId) {
+  async function handleAuthorizationCode(sent: RequestAuth) {
+    if (!sent.oauth2AuthUrl || !sent.oauth2ClientId) {
       toast.error('Auth URL and Client ID are required')
       return
     }
-    const redirectUri = auth.oauth2RedirectUri?.trim() || DEFAULT_REDIRECT
+    const redirectUri = sent.oauth2RedirectUri?.trim() || DEFAULT_REDIRECT
     setOauthLoading(true)
     try {
       const authRes = await window.electronAPI.apiStudio.oauth2.authorize({
-        authUrl: auth.oauth2AuthUrl,
-        clientId: auth.oauth2ClientId,
+        authUrl: sent.oauth2AuthUrl,
+        clientId: sent.oauth2ClientId,
         redirectUri,
-        scope: auth.oauth2Scope
+        scope: sent.oauth2Scope
       })
       if (!authRes.success || !authRes.data) {
         toast.error(authRes.error ?? 'Authorization failed')
         return
       }
-      if (!auth.oauth2TokenUrl) {
+      if (!sent.oauth2TokenUrl) {
         toast.error('Token URL is required to exchange the code')
         return
       }
       const tokenRes = await window.electronAPI.apiStudio.oauth2.exchangeToken({
-        tokenUrl: auth.oauth2TokenUrl,
-        clientId: auth.oauth2ClientId,
-        clientSecret: auth.oauth2ClientSecret,
+        tokenUrl: sent.oauth2TokenUrl,
+        clientId: sent.oauth2ClientId,
+        clientSecret: sent.oauth2ClientSecret,
         grantType: 'authorization_code',
         code: authRes.data.code,
         redirectUri,
-        scope: auth.oauth2Scope
+        scope: sent.oauth2Scope
       })
       if (!tokenRes.success || !tokenRes.data) {
         toast.error(tokenRes.error ?? 'Token exchange failed')
@@ -125,7 +148,7 @@ export function AuthTab({ auth, onChange, inherit }: AuthTabProps) {
         ...auth,
         type: 'oauth2',
         oauth2GrantType: 'authorization_code',
-        oauth2RedirectUri: redirectUri,
+        oauth2RedirectUri: auth.oauth2RedirectUri?.trim() || redirectUri,
         oauth2AccessToken: tokenRes.data.accessToken,
         oauth2RefreshToken: tokenRes.data.refreshToken
       })

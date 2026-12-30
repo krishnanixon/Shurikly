@@ -12,7 +12,8 @@ import type {
 } from '@shared/types/mock-server'
 import type { ApiExecutionResult } from '@shared/types/api-studio'
 import { createDefaultMockServer, DEFAULT_MOCK_HOST, DEFAULT_MOCK_PORT } from '@shared/lib/mock-server/defaults'
-import { mockRouteFromRequest } from '@shared/lib/mock-server/from-request'
+import { mockRouteFromRequest, uniqueMockResponseName } from '@shared/lib/mock-server/from-request'
+import { areRoutePatternsAmbiguous, routePatternKey } from '@shared/lib/mock-server/route-matcher'
 import { validateMockRoute, validateMockServer } from '@shared/lib/mock-server/validation'
 import { mockServerRepository } from '../repositories/mock-server.repository'
 import { MockServerRuntime } from './mock-server-runtime'
@@ -145,8 +146,9 @@ class MockServerManager {
       server = existing
     }
 
-    const newRoutes = input.requests.map((req) =>
-      mockRouteFromRequest({
+    const routes = [...server.routes]
+    for (const req of input.requests) {
+      const route = mockRouteFromRequest({
         method: req.method,
         url: req.url,
         name: req.name,
@@ -156,11 +158,24 @@ class MockServerManager {
         exampleBody: req.exampleBody,
         exampleStatus: req.exampleStatus
       })
-    )
+      // A server answers each method and path once, so later requests for the same one share its route.
+      const same = routes.findIndex(
+        (r) =>
+          routePatternKey(r.method, r.path) === routePatternKey(route.method, route.path) ||
+          (r.method === route.method && areRoutePatternsAmbiguous(r.path, route.path))
+      )
+      if (same === -1) {
+        routes.push(route)
+      } else if (req.exampleBody !== undefined || req.exampleStatus !== undefined) {
+        const existing = routes[same]
+        const example = { ...route.responses[0], name: uniqueMockResponseName(existing, req.name || 'Example') }
+        routes[same] = { ...existing, responses: [...existing.responses, example] }
+      }
+    }
 
     server = {
       ...server,
-      routes: [...server.routes, ...newRoutes],
+      routes,
       updatedAt: new Date().toISOString()
     }
 

@@ -48,7 +48,7 @@ function substitutePairs(pairs: KeyValuePair[], variables: Record<string, string
   return pairs.map((p) => ({ ...p, key: substituteVariables(p.key, variables), value: substituteVariables(p.value, variables) }))
 }
 
-function substituteAuth(auth: RequestAuth, variables: Record<string, string>): RequestAuth {
+export function substituteAuth(auth: RequestAuth, variables: Record<string, string>): RequestAuth {
   const next = { ...auth }
   for (const [key, value] of Object.entries(next)) {
     if (typeof value === 'string') {

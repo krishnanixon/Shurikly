@@ -4,13 +4,11 @@ All notable product changes and behavior changes are recorded here.
 
 ## Unreleased
 
-- Fixed: requests are now sent as written. JSON bodies are no longer reformatted (large integers lost
-  digits, duplicate keys were dropped, an empty body became `{}`). Query strings keep repeated keys,
-  values containing `=` or `%`, and anything after `?` in a variable such as `{{baseUrl}}`. Pasting a
-  URL replaces parameters with the same name instead of ignoring the new values.
-- Changed: a body on a GET or HEAD request is now sent instead of silently dropped. If you switched a
-  request from POST to GET and left its body in place, set the body to **None** to stop sending it.
-- Fixed: Digest and Hawk signatures left out the query string, so servers rejected those requests.
+- Fixed: getting an OAuth 2.0 token sent `{{variables}}` as plain text and ignored the proxy, CA and
+  client certificate settings. Variables come from the active environment, and one that is not defined
+  is reported before anything is sent.
+- Fixed: creating a mock server failed when a collection had two requests with the same method and path.
+  They now share one route, and extra example responses are added to it.
 - Fixed: collections saved in a folder could lose work. Restarting replaced edits that had not reached
   the folder yet, a save could delete files that `git pull` had just added, and on macOS and Windows a
   request file named with capitals (`Login.request.yaml`) could be deleted. Shurikly now checks the
