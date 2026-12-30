@@ -1,7 +1,8 @@
 import { v4 as uuidv4 } from 'uuid'
 import type { ApiCollection, ApiFolder, ApiRequest, HttpMethod, KeyValuePair, RequestAuth, RequestBodyType } from '../types/api.types'
-import { createDefaultAuth, createDefaultBody, createEmptyKeyValue, splitUrlAndParams, syncPathParams } from './requestBuilder'
-import { createInheritAuth } from './inheritance'
+import { splitQuery } from '@shared/lib/importers/common'
+import { createDefaultAuth, createDefaultBody, createEmptyKeyValue, parseUrlEncoded, syncPathParams } from './requestBuilder'
+import { createInheritAuth, mergeInheritedHeaders } from './inheritance'
 
 interface PostmanHeader {
   key: string
@@ -11,15 +12,16 @@ interface PostmanHeader {
 
 interface PostmanUrl {
   raw?: string
-  query?: { key: string; value: string; disabled?: boolean }[]
+  query?: { key: string | null; value: string | null; disabled?: boolean }[]
   variable?: { key: string; value: string; disabled?: boolean }[]
 }
 
 interface PostmanBody {
-  mode?: 'raw' | 'formdata' | 'urlencoded' | 'graphql'
+  mode?: 'raw' | 'formdata' | 'urlencoded' | 'graphql' | 'file'
   raw?: string
   formdata?: { key: string; value?: string; type?: string; disabled?: boolean; src?: string | string[] | null; contentType?: string }[]
   urlencoded?: { key: string; value: string; disabled?: boolean }[]
+  file?: { src?: string | null }
   options?: { raw?: { language?: string } }
   graphql?: { query?: string; variables?: string | Record<string, unknown>; operationName?: string }
 }
@@ -39,7 +41,7 @@ interface PostmanAuth {
 
 interface PostmanEvent {
   listen?: string
-  script?: { type?: string; exec?: string[] }
+  script?: { type?: string; exec?: string | string[] }
 }
 
 interface PostmanRequest {
@@ -48,12 +50,14 @@ interface PostmanRequest {
   url?: PostmanUrl | string
   body?: PostmanBody
   auth?: PostmanAuth
-  description?: string
+  description?: PostmanDescription
 }
+
+type PostmanDescription = string | { content?: string } | null
 
 interface PostmanItem {
   name?: string
-  description?: string
+  description?: PostmanDescription
   item?: PostmanItem[]
   request?: PostmanRequest
   event?: PostmanEvent[]
@@ -69,15 +73,26 @@ interface PostmanVariable {
 
 interface PostmanCollectionJson {
   variable?: PostmanVariable[]
-  info?: { name?: string; description?: string }
+  info?: { name?: string; description?: PostmanDescription }
   item?: PostmanItem[]
   auth?: PostmanAuth
   event?: PostmanEvent[]
 }
 
-function toKeyValues(entries?: { key: string; value: string; disabled?: boolean }[]): KeyValuePair[] {
+function toKeyValues(entries?: { key: string | null; value: string | null; disabled?: boolean }[]): KeyValuePair[] {
   if (!entries || entries.length === 0) return [createEmptyKeyValue()]
-  return entries.map((e) => ({ id: uuidv4(), key: e.key, value: e.value, enabled: !e.disabled }))
+  // Postman writes null for `?flag` (no value).
+  return entries.map((e) => ({ id: uuidv4(), key: e.key ?? '', value: e.value ?? '', enabled: !e.disabled }))
+}
+
+function descriptionText(description?: PostmanDescription): string {
+  return (typeof description === 'string' ? description : description?.content) ?? ''
+}
+
+const KNOWN_AUTH = new Set(['noauth', 'bearer', 'basic', 'apikey', 'jwt', 'digest', 'oauth1', 'oauth2', 'awsv4', 'hawk'])
+
+function warnUnknownAuth(auth: PostmanAuth | undefined, name: string, warnings: string[]): void {
+  if (auth?.type && !KNOWN_AUTH.has(auth.type)) warnings.push(`"${name}": ${auth.type} auth is not supported and was left out`)
 }
 
 function authKv(list: { key: string; value: string }[] | undefined, key: string): string {
@@ -183,11 +198,11 @@ function parsePostmanAuth(auth?: PostmanAuth, missing: RequestAuth = createInher
 function scriptFromEvents(events: PostmanEvent[] | undefined, listen: string): string {
   const event = events?.find((e) => e.listen === listen)
   const exec = event?.script?.exec
-  if (!exec || exec.length === 0) return ''
-  return exec.join('\n')
+  if (!exec) return ''
+  return typeof exec === 'string' ? exec : exec.join('\n')
 }
 
-function parsePostmanBody(body?: PostmanBody): ApiRequest['body'] {
+function parsePostmanBody(body: PostmanBody | undefined, name: string, warnings: string[]): ApiRequest['body'] {
   if (!body || !body.mode) return createDefaultBody()
   if (body.mode === 'raw') {
     const language = body.options?.raw?.language
@@ -195,7 +210,11 @@ function parsePostmanBody(body?: PostmanBody): ApiRequest['body'] {
     return { type, content: body.raw ?? '' }
   }
   if (body.mode === 'urlencoded') {
-    const content = (body.urlencoded ?? [])
+    const rows = body.urlencoded ?? []
+    // Form rows are stored as text lines, which have no off switch.
+    const off = rows.filter((e) => e.disabled).map((e) => e.key)
+    if (off.length) warnings.push(`"${name}": disabled form fields were left out (${off.join(', ')})`)
+    const content = rows
       .filter((e) => !e.disabled)
       .map((e) => `${e.key}=${e.value}`)
       .join('\n')
@@ -227,6 +246,15 @@ function parsePostmanBody(body?: PostmanBody): ApiRequest['body'] {
       })
     }
   }
+  if (body.mode === 'file') {
+    const fileName = body.file?.src?.split(/[\\/]/).pop() || undefined
+    warnings.push(`"${name}": choose the body file again${fileName ? ` (${fileName})` : ''}`)
+    return {
+      type: 'binary',
+      content: '',
+      binary: { id: uuidv4(), key: '', value: fileName ?? '', enabled: true, type: 'file', ...(fileName ? { fileName } : {}) }
+    }
+  }
   return createDefaultBody()
 }
 
@@ -244,7 +272,9 @@ function flattenItems(
   folderId: string | null = null
 ): void {
   for (const item of items) {
-    if (item.item && item.item.length > 0) {
+    if (Array.isArray(item.item)) {
+      warnUnknownAuth(item.auth, item.name || 'Folder', warnings)
+      if (scriptFromEvents(item.event, 'test')) warnings.push(`"${item.name || 'Folder'}": folder test scripts are not supported and were left out`)
       const folder: ApiFolder = {
         id: uuidv4(),
         name: item.name || 'Folder',
@@ -257,9 +287,11 @@ function flattenItems(
       continue
     }
     if (!item.request) continue
+    const name = item.name || 'Imported Request'
+    warnUnknownAuth(item.request.auth, name, warnings)
 
     const rawUrl = urlToString(item.request.url)
-    const { base, params } = splitUrlAndParams(rawUrl)
+    const { base, params } = splitQuery(rawUrl)
     const queryFromPostman = item.request.url && typeof item.request.url !== 'string' ? item.request.url.query : undefined
     const pathFromPostman = item.request.url && typeof item.request.url !== 'string' ? item.request.url.variable : undefined
     const pathParams = syncPathParams(base, pathFromPostman?.length ? toKeyValues(pathFromPostman) : [])
@@ -270,17 +302,17 @@ function flattenItems(
 
     requests.push({
       id: uuidv4(),
-      name: item.name || 'Imported Request',
+      name,
       method: graphqlBody ? 'POST' : ((item.request.method?.toUpperCase() as HttpMethod) || 'GET'),
       url: base,
       headers: toKeyValues(item.request.header),
       queryParams: queryFromPostman?.length ? toKeyValues(queryFromPostman) : params.length ? params : [createEmptyKeyValue()],
       pathParams,
-      body: graphqlBody ? createDefaultBody() : parsePostmanBody(item.request.body),
+      body: graphqlBody ? createDefaultBody() : parsePostmanBody(item.request.body, name, warnings),
       auth: parsePostmanAuth(item.request.auth, createInheritAuth()),
       tests: scriptFromEvents(item.event, 'test'),
       preRequestScript: scriptFromEvents(item.event, 'prerequest'),
-      description: typeof item.description === 'string' ? item.description : '',
+      description: descriptionText(item.request.description) || descriptionText(item.description),
       requestType: graphqlBody ? 'graphql' : 'http',
       graphql: graphqlBody
         ? {
@@ -315,14 +347,17 @@ export function importPostmanCollection(json: string): { collection: ApiCollecti
   const requests: ApiRequest[] = []
   const folders: ApiFolder[] = []
 
+  const collectionName = parsed.info?.name || 'Imported Collection'
+  warnUnknownAuth(parsed.auth, collectionName, warnings)
+  if (scriptFromEvents(parsed.event, 'test')) warnings.push('Collection test scripts are not supported and were left out')
   flattenItems(parsed.item ?? [], requests, folders, warnings)
 
   const now = new Date().toISOString()
   return {
     collection: {
       id: uuidv4(),
-      name: parsed.info?.name || 'Imported Collection',
-      description: parsed.info?.description || '',
+      name: collectionName,
+      description: descriptionText(parsed.info?.description),
       folders,
       requests,
       auth: parsePostmanAuth(parsed.auth, createDefaultAuth()),
@@ -463,7 +498,8 @@ function eventsFromScripts(preRequestScript?: string, tests?: string): PostmanEv
 /** `variables` become the collection's `variable` list (what Postman shows under Variables). */
 export function exportToPostmanCollection(collection: ApiCollection, variables: KeyValuePair[] = []): string {
   function requestToPostmanItem(request: ApiRequest): PostmanItem {
-    const header: PostmanHeader[] = request.headers
+    // Postman has no collection or folder headers, so each request carries the ones it inherits.
+    const header: PostmanHeader[] = mergeInheritedHeaders(request, collection)
       .filter((h) => h.key.trim())
       .map((h) => ({ key: h.key, value: h.value, disabled: !h.enabled }))
 
@@ -490,14 +526,12 @@ export function exportToPostmanCollection(collection: ApiCollection, variables: 
     } else if (request.body.type === 'x-www-form-urlencoded') {
       body = {
         mode: 'urlencoded',
-        urlencoded: request.body.content
-          .split('\n')
-          .filter(Boolean)
-          .map((line) => {
-            const [key, value = ''] = line.split('=')
-            return { key, value }
-          })
+        urlencoded: parseUrlEncoded(request.body.content)
+          .filter((p) => p.key.trim())
+          .map((p) => ({ key: p.key, value: p.value }))
       }
+    } else if (request.body.type === 'binary') {
+      body = { mode: 'file', file: { src: request.body.binary?.fileName ?? '' } }
     } else if (request.body.type === 'form-data') {
       body = {
         mode: 'formdata',

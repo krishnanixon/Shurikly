@@ -7,7 +7,7 @@ import type { ApiCollection, ApiEnvironment, ApiRequest, KeyValuePair, RequestAu
 import { useApiStudioStore } from '../../stores/apiStudioStore'
 import { createEmptyKeyValue, createEmptyRequest } from '../requestBuilder'
 import { exportToPostmanCollection } from '../postman'
-import { exportToOpenApi } from '../openapi'
+import { buildOpenApi } from '../openapi'
 import { generateSnippet, type SnippetLanguage } from '../codeGenerator'
 import { importCollectionJson } from '../collectionImport'
 import { parseCurl } from '../curlParser'
@@ -269,8 +269,8 @@ export async function executeMcpTool(
       const collection = requireCollection(args.collectionId)
       const format = args.format ?? 'postman'
       const source = options.redactSecrets ? redactCollection(collection) : collection
-      const text = format === 'openapi' ? exportToOpenApi(source) : exportToPostmanCollection(source)
-      return { format, text }
+      if (format === 'openapi') return { format, ...buildOpenApi(source) }
+      return { format, text: exportToPostmanCollection(source) }
     }
     case 'generate_code_snippet': {
       const args = raw as McpToolArgs<'generate_code_snippet'>

@@ -15,6 +15,7 @@ import type { ApiCollection, ApiRequest, KeyValuePair } from '../types/api.types
 import { normalizeStoredRequest } from './graphql/model'
 import { looksLikeCurl, validateCurl } from './curlParser'
 import { importPostmanCollection } from './postman'
+import { withFreshIds } from './duplicateCollection'
 import { isEnvironmentJson, parseEnvironmentJson } from './environment'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -30,16 +31,16 @@ function isNativeCollection(value: unknown): value is ApiCollection {
 
 function importNativeCollection(value: ApiCollection): ApiCollection {
   const now = new Date().toISOString()
-  return {
+  // Fresh ids: the backup may be imported twice, or next to the collection it was made from.
+  return withFreshIds({
     ...value,
-    id: typeof value.id === 'string' && value.id ? value.id : uuidv4(),
     name: value.name,
     description: value.description ?? '',
     folders: Array.isArray(value.folders) ? value.folders : [],
     requests: value.requests.map((request) => normalizeStoredRequest(request as ApiRequest)),
     createdAt: value.createdAt || now,
     updatedAt: value.updatedAt || now
-  }
+  })
 }
 
 function single(format: ImportFormat, collection: ApiCollection, warnings: string[], variables: KeyValuePair[] = []): ImportResult {
