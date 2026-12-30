@@ -4,6 +4,13 @@ All notable product changes and behavior changes are recorded here.
 
 ## Unreleased
 
+- Fixed: AI **Fix**, **Complete** and **Extract variables** replaced real tokens and passwords with
+  placeholders such as `YOUR_TOKEN`, removed disabled rows and path values, and could empty a form body.
+  Values the AI is not shown are now kept, and an empty AI reply shows an error instead of replacing the
+  request.
+- Fixed: AI Engineer's "reachable" test failed a healthy endpoint when its documentation listed a 4xx
+  response. Tests made from a collection now use that request's own auth and path values, the "missing
+  auth" test no longer sends credential headers, and query parameters in AI tests are sent.
 - Fixed: collections saved in a folder could lose work. Restarting replaced edits that had not reached
   the folder yet, a save could delete files that `git pull` had just added, and on macOS and Windows a
   request file named with capitals (`Login.request.yaml`) could be deleted. Shurikly now checks the
