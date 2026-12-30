@@ -113,8 +113,9 @@ export function ApiStudioPage() {
     const { request } = activeTab
     if (value.includes('?')) {
       const { base, params } = splitUrlAndParams(value)
-      const existingKeys = new Set(request.queryParams.map((p) => p.key))
-      const merged = [...request.queryParams.filter((p) => p.key.trim()), ...params.filter((p) => !existingKeys.has(p.key))]
+      // What was just typed or pasted replaces rows with the same key.
+      const typedKeys = new Set(params.map((p) => p.key))
+      const merged = [...request.queryParams.filter((p) => p.key.trim() && !typedKeys.has(p.key)), ...params]
       updateDraft(activeTabId!, { url: base, queryParams: merged.length > 0 ? merged : [createEmptyKeyValue()] })
     } else {
       updateDraft(activeTabId!, { url: value })

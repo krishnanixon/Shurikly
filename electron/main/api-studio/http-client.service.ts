@@ -25,13 +25,10 @@ function buildBody(body: RequestBody, headers: Record<string, string>): { data: 
 
   switch (body.type) {
     case 'json': {
+      if (!body.content.trim()) return { data: undefined, extraHeaders }
       extraHeaders['Content-Type'] = headers['Content-Type'] || headers['content-type'] || 'application/json'
-      try {
-        return { data: body.content.trim() ? JSON.parse(body.content) : {}, extraHeaders }
-      } catch {
-        // Fall back to raw string so users can still send invalid-but-intentional payloads.
-        return { data: body.content, extraHeaders }
-      }
+      // Sent as typed: parsing it would round large integers and drop duplicate keys.
+      return { data: body.content, extraHeaders }
     }
     case 'binary': {
       const file = body.binary
@@ -130,13 +127,17 @@ class HttpClientService {
     const jarCookie = cookiesOn && !input.network?.disableCookies ? await cookieJar.getCookieHeader(fullUrl) : ''
     const cookie = mergeCookieHeader(userCookie, jarCookie)
     if (cookie) headers['Cookie'] = cookie
+    // `false` stops axios from labelling an empty POST as a form.
+    const noContentType = hop.data === undefined && !headerKey(headers, 'content-type')
 
     const config: AxiosRequestConfig = {
       method: hop.method as Method,
       url: hop.url,
-      headers,
+      headers: noContentType ? { ...headers, 'Content-Type': false } : headers,
       params: hop.params,
       data: hop.data,
+      // Bodies are already in wire form; axios would trim or re-quote JSON text.
+      transformRequest: (data: unknown) => data,
       signal,
       timeout: input.timeoutMs ?? DEFAULT_TIMEOUT_MS,
       responseType: 'arraybuffer',

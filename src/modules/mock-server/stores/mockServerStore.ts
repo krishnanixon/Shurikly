@@ -18,6 +18,8 @@ interface MockServerState {
   statuses: Record<string, MockServerStatus>
   selectedServerId: string | null
   selectedRouteId: string | null
+  /** Unsaved route edits by route id. Kept until saved or discarded, whatever else reloads. */
+  routeDrafts: Record<string, MockRoute>
   logs: MockRequestLog[]
   loading: boolean
   refresh: () => Promise<void>
@@ -25,6 +27,8 @@ interface MockServerState {
   refreshLogs: (serverId: string) => Promise<void>
   selectServer: (id: string | null) => void
   selectRoute: (id: string | null) => void
+  setRouteDraft: (route: MockRoute) => void
+  discardRouteDraft: (routeId: string) => void
   createServer: () => Promise<MockServer | null>
   saveServer: (server: MockServer) => Promise<boolean>
   deleteServer: (id: string) => Promise<boolean>
@@ -57,6 +61,7 @@ export const useMockServerStore = create<MockServerState>((set, get) => ({
   statuses: {},
   selectedServerId: null,
   selectedRouteId: null,
+  routeDrafts: {},
   logs: [],
   loading: false,
 
@@ -93,6 +98,18 @@ export const useMockServerStore = create<MockServerState>((set, get) => ({
     set({ selectedRouteId: id })
   },
 
+  setRouteDraft(route) {
+    set((s) => ({ routeDrafts: { ...s.routeDrafts, [route.id]: route } }))
+  },
+
+  discardRouteDraft(routeId) {
+    set((s) => {
+      const routeDrafts = { ...s.routeDrafts }
+      delete routeDrafts[routeId]
+      return { routeDrafts }
+    })
+  },
+
   async createServer() {
     const res = await window.electronAPI.mockServer.create({})
     if (!res.success || !res.data) return null
@@ -125,6 +142,8 @@ export const useMockServerStore = create<MockServerState>((set, get) => ({
     set((s) => ({
       servers: s.servers.map((item) => (item.id === res.data!.id ? res.data! : item))
     }))
+    // Keep a draft that is not what was just saved, e.g. one typed while the save was running.
+    if (get().routeDrafts[route.id] === route) get().discardRouteDraft(route.id)
     get().selectRoute(route.id)
     return true
   },
@@ -136,6 +155,7 @@ export const useMockServerStore = create<MockServerState>((set, get) => ({
       servers: s.servers.map((item) => (item.id === res.data!.id ? res.data! : item)),
       selectedRouteId: s.selectedRouteId === routeId ? null : s.selectedRouteId
     }))
+    get().discardRouteDraft(routeId)
     return true
   },
 
@@ -243,6 +263,9 @@ export const useMockServerStore = create<MockServerState>((set, get) => ({
 
     const ok = await get().upsertRoute(server.id, route)
     if (!ok) return null
+    // Add it to unsaved edits too, or saving those would remove the new example.
+    const draft = get().routeDrafts[route.id]
+    if (draft) get().setRouteDraft({ ...draft, responses: [...draft.responses, example] })
     const saved = get().servers.find((s) => s.id === server.id) ?? server
     return { server: saved, route, created: !existing }
   }
