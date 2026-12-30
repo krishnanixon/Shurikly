@@ -112,7 +112,7 @@ function parse(link: Link, files: CollectionFiles): ParsedCollectionFolder {
 }
 
 function hasLocalChanges(link: Link): boolean {
-  if (link.timer || link.writing) return true
+  if (link.writing) return true
   const collection = collectionOf(link.collectionId)
   if (!collection) return false
   const files = serializeCollection(collection, environmentsOf(link.collectionId), { reservedPaths: link.protectedPaths })
@@ -182,6 +182,8 @@ function pauseWithError(link: Link, fatal: string): void {
 
 /** Disk contents arrived (startup, watcher, manual reload). */
 function receive(link: Link, files: CollectionFiles, mode: 'initial' | 'external' | 'reload'): void {
+  // The folder was unreadable until now, so this is the first real look at it.
+  if (mode === 'external' && !link.lastFiles && !link.pendingDisk) mode = 'initial'
   const parsed = parse(link, files)
   if (parsed.fatal || !parsed.collection) {
     pauseWithError(link, parsed.fatal ?? 'The collection folder could not be read')
@@ -200,6 +202,7 @@ function receive(link: Link, files: CollectionFiles, mode: 'initial' | 'external
     sameFiles(link.lastFiles, canonical(parsed, errorPaths))
   ) {
     link.diskFiles = files
+    if (link.paused) resume(link)
     return
   }
   if (mode === 'external' && hasLocalChanges(link)) {
@@ -218,21 +221,30 @@ function receive(link: Link, files: CollectionFiles, mode: 'initial' | 'external
       link.diskFiles = files
       link.lastFiles = canonical(parsed, errorPaths)
       setStatus(link.collectionId, { path: link.path, errors: parsed.errors })
-      scheduleWrite(link)
+      resume(link)
       return
     }
   }
   apply(link, files, parsed, mode !== 'initial')
 }
 
-function askAboutConflict(link: Link, files: CollectionFiles): void {
+/** The folder is back to what was last synced (a branch was checked out again, say): save edits made meanwhile. */
+function resume(link: Link): void {
+  link.paused = false
+  link.pendingDisk = null
+  toast.dismiss(conflictToastId(link.collectionId))
+  setStatus(link.collectionId, { fatal: undefined, conflict: undefined })
+  if (hasLocalChanges(link)) scheduleWrite(link)
+}
+
+function askAboutConflict(link: Link, files: CollectionFiles, reason = 'changed on disk while you had unsaved changes'): void {
   link.pendingDisk = files
   link.paused = true
   if (link.timer) clearTimeout(link.timer)
   link.timer = null
   setStatus(link.collectionId, { conflict: true })
   const name = collectionOf(link.collectionId)?.name ?? 'Collection'
-  toast.warning(`"${name}" changed on disk while you had unsaved changes`, {
+  toast.warning(`"${name}" ${reason}`, {
     id: conflictToastId(link.collectionId),
     description: 'Load the folder version, or keep yours and overwrite the folder. Nothing is lost until you choose.',
     duration: Infinity,
@@ -470,6 +482,11 @@ export async function openFolderAsCollection(): Promise<string | null> {
   // Same collection already in the workspace: it is the local copy (secrets, timestamps).
   const parsed = parse(link, read.data.files)
   if (!parsed.collection) return null
+  if (existing && changedWhileClosed(link, parsed, parsed.errors.map((e) => e.path)) === 'both') {
+    useApiStudioStore.getState().linkCollectionFolder(id, path)
+    askAboutConflict(link, read.data.files, 'in your workspace is different from this folder')
+    return id
+  }
   parsed.collection = { ...parsed.collection, folder: { path } }
   apply(link, read.data.files, parsed, false)
   toast.success(`Opened "${parsed.collection.name}" from ${path}`)

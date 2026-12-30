@@ -26,8 +26,7 @@ function escapeSingleQuotes(value: string): string {
 }
 
 function bodyAsString(body: ReturnType<typeof resolveRequest>['body']): string | undefined {
-  if (body.type === 'none') return undefined
-  if (body.type === 'form-data') return undefined
+  if (body.type === 'none' || body.type === 'form-data' || body.type === 'binary') return undefined
   if (body.type === 'x-www-form-urlencoded') {
     // Stored one `key=value` per line; on the wire it is `a=1&b=2`.
     return body.content
@@ -44,13 +43,32 @@ function bodyAsString(body: ReturnType<typeof resolveRequest>['body']): string |
   return body.content
 }
 
+const COMMENT: Record<SnippetLanguage, string> = {
+  curl: '#', http: '#', python: '#', powershell: '#', javascript: '//', nodejs: '//', go: '//', php: '//'
+}
+
+/** What the snippet can't express, so nobody mistakes it for the full request. */
+function missingParts(resolved: ReturnType<typeof resolveRequest>, language: SnippetLanguage): string[] {
+  const { auth, body } = resolved
+  return [
+    ...(auth ? [`${auth.type.toUpperCase()} auth is signed when the request is sent, so it is not included here.`] : []),
+    ...(body.type === 'form-data' && language !== 'curl' ? ['The form-data body is not included. The cURL snippet has it.'] : []),
+    ...(body.type === 'binary' ? ['The file sent as the body is not included.'] : [])
+  ]
+}
+
+/** `{{name}}` stays readable so the snippet can still be filled in. */
+function keepVariables(url: string): string {
+  return url.replace(/%7B%7B((?:%20)*[\w.-]+(?:%20)*)%7D%7D/gi, (_all, name: string) => `{{${decodeURIComponent(name)}}}`)
+}
+
 export function generateSnippet(
   request: ApiRequest,
   language: SnippetLanguage,
   collection?: ApiCollection | null
 ): string {
   const resolved = resolveRequest(request, { collection })
-  const fullUrl = buildFullUrl(resolved.url, resolved.params)
+  const fullUrl = keepVariables(buildFullUrl(resolved.url, resolved.params))
   const body = bodyAsString(resolved.body)
   const headers = { ...resolved.headers }
   const hasContentType = Object.keys(headers).some((k) => k.toLowerCase() === 'content-type')
@@ -60,23 +78,36 @@ export function generateSnippet(
     headers['Content-Type'] = 'application/x-www-form-urlencoded'
   }
 
+  const notes = missingParts(resolved, language).map((note) => `${COMMENT[language]} ${note}\n`).join('')
+  const code = snippetCode(language, resolved.method, fullUrl, headers, body, resolved.body.type === 'form-data' ? resolved.body.formData : undefined)
+  return language === 'php' ? code.replace('<?php\n', `<?php\n${notes}`) : notes + code
+}
+
+function snippetCode(
+  language: SnippetLanguage,
+  method: string,
+  fullUrl: string,
+  headers: Record<string, string>,
+  body: string | undefined,
+  formData: { key: string; value: string; enabled: boolean; type: string }[] | undefined
+): string {
   switch (language) {
     case 'curl':
-      return generateCurl(resolved.method, fullUrl, headers, body, resolved.body.type === 'form-data' ? resolved.body.formData : undefined)
+      return generateCurl(method, fullUrl, headers, body, formData)
     case 'javascript':
-      return generateFetch(resolved.method, fullUrl, headers, body)
+      return generateFetch(method, fullUrl, headers, body)
     case 'nodejs':
-      return generateAxios(resolved.method, fullUrl, headers, body)
+      return generateAxios(method, fullUrl, headers, body)
     case 'python':
-      return generatePython(resolved.method, fullUrl, headers, body)
+      return generatePython(method, fullUrl, headers, body)
     case 'http':
-      return generateHttp(resolved.method, fullUrl, headers, body)
+      return generateHttp(method, fullUrl, headers, body)
     case 'powershell':
-      return generatePowerShell(resolved.method, fullUrl, headers, body)
+      return generatePowerShell(method, fullUrl, headers, body)
     case 'go':
-      return generateGo(resolved.method, fullUrl, headers, body)
+      return generateGo(method, fullUrl, headers, body)
     case 'php':
-      return generatePhp(resolved.method, fullUrl, headers, body)
+      return generatePhp(method, fullUrl, headers, body)
     default:
       return ''
   }

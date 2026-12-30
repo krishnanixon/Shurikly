@@ -9,7 +9,7 @@ import { RequestCodeEditor } from '../RequestCodeEditor'
 import { useRef, useState } from 'react'
 import { Paperclip, X } from 'lucide-react'
 import { formatXml } from '../../services/formatXml'
-import { parseUrlEncoded, stringifyUrlEncoded } from '../../services/requestBuilder'
+import { urlEncodedRows, withUrlEncodedRows } from '../../services/requestBuilder'
 import type { RequestBody, RequestBodyType } from '../../types/api.types'
 
 interface BodyTabProps {
@@ -132,8 +132,8 @@ export function BodyTab({ body, onChange, onFillWithAI, fillingAI }: BodyTabProp
           ) : (
             <div className="min-h-0 flex-1 overflow-auto">
               <KeyValueTable
-                pairs={parseUrlEncoded(body.content)}
-                onChange={(pairs) => onChange({ ...body, content: stringifyUrlEncoded(pairs) })}
+                pairs={urlEncodedRows(body)}
+                onChange={(pairs) => onChange(withUrlEncodedRows(body, pairs))}
               />
             </div>
           )}

@@ -4,6 +4,14 @@ All notable product changes and behavior changes are recorded here.
 
 ## Unreleased
 
+- Changed: code snippets say when auth, form data or a file is not included, and keep
+  `{{variables}}` readable.
+- Fixed: saving an open tab after deleting its folder no longer hides the request.
+- Fixed: requests opened from history keep their collection, so inherited auth and headers apply.
+- Fixed: the URL-encoded body table keeps switched-off rows, and **Add row** and typing work.
+  Imports and Postman exports keep switched-off rows too.
+- Fixed: folder saving starts again once a missing or broken collection file is back, and opening a
+  folder asks before replacing a different copy in your workspace.
 - Fixed: AI **Fix**, **Complete** and **Extract variables** replaced real tokens and passwords with
   placeholders such as `YOUR_TOKEN`, removed disabled rows and path values, and could empty a form body.
   Values the AI is not shown are now kept, and an empty AI reply shows an error instead of replacing the

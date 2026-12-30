@@ -189,7 +189,10 @@ export function isJson(text: string): boolean {
 /** Url-encoded bodies are stored as `key=value` lines (see `parseUrlEncoded`). */
 export function urlEncodedBody(pairs: Array<{ key: string; value: string; enabled?: boolean }>): RequestBody {
   const lines = pairs.filter((p) => p.enabled !== false && p.key).map((p) => `${p.key}=${p.value}`)
-  return { type: 'x-www-form-urlencoded', content: lines.join('\n') }
+  const body: RequestBody = { type: 'x-www-form-urlencoded', content: lines.join('\n') }
+  // Text lines have no off switch, so switched-off rows are kept beside them.
+  if (pairs.some((p) => p.enabled === false)) body.urlEncodedRows = pairs.map((p) => kv(p.key, p.value, p.enabled !== false))
+  return body
 }
 
 export function noAuth(): RequestAuth {

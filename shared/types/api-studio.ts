@@ -42,6 +42,11 @@ export interface RequestBody {
   /** Raw text for json/text/xml bodies (key=value lines for url-encoded). */
   content: string
   formData?: FormDataField[]
+  /**
+   * URL-encoded rows as edited, switched-off ones included. `content` is what gets sent, so rows
+   * that no longer match it are ignored.
+   */
+  urlEncodedRows?: KeyValuePair[]
   /** The single file sent as the whole body when `type` is 'binary'. */
   binary?: FormDataField
   /**
@@ -344,6 +349,8 @@ export interface ApiTestRun {
 
 export interface ApiHistoryEntry {
   id: string
+  /** Where the request came from, so inherited auth and headers apply when it is opened again. */
+  collectionId?: string
   timestamp: string
   request: ApiRequest
   response: Pick<ApiExecutionResult, 'ok' | 'status' | 'statusText' | 'sizeBytes' | 'timeMs' | 'error'>

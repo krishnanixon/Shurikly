@@ -102,7 +102,7 @@ describe('Insomnia v4 import', () => {
     expect(create.body.content).toContain('"quantity": {{qty}}')
 
     const refund = byName(shop, 'Refund order')
-    expect(refund.body).toEqual({ type: 'x-www-form-urlencoded', content: 'reason={{refundReason}}' })
+    expect(refund.body).toMatchObject({ type: 'x-www-form-urlencoded', content: 'reason={{refundReason}}' })
     expect(rows(refund.pathParams)).toEqual(['orderId=1001'])
 
     const upload = byName(shop, 'Upload catalogue')
@@ -318,7 +318,7 @@ describe('Bruno collection import', () => {
 
     const legacy = byName(pets, 'Legacy Sync')
     expect(legacy.method).toBe('PUT')
-    expect(legacy.body).toEqual({ type: 'x-www-form-urlencoded', content: 'full=true' })
+    expect(legacy.body).toMatchObject({ type: 'x-www-form-urlencoded', content: 'full=true' })
     expect(legacy.auth.type).toBe('none')
   })
 

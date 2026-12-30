@@ -101,6 +101,7 @@ export function redactRequest(request: ApiRequest): ApiRequest {
     body: {
       ...request.body,
       content: request.body?.content ? redactBodyContent(request.body.content) : request.body?.content ?? '',
+      urlEncodedRows: undefined,
       formData: request.body?.formData?.map((field) => ({
         ...field,
         value: isSensitiveKey(field.key) ? REDACTED : field.value,

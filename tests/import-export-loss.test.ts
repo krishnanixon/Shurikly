@@ -4,7 +4,7 @@ import { parseOpenApiDocument } from '@shared/lib/ai-engineer/openapi-import'
 import { importCollectionJson, importFromText } from '@/modules/api-studio/services/collectionImport'
 import { exportToPostmanCollection, importPostmanCollection } from '@/modules/api-studio/services/postman'
 import { buildOpenApi } from '@/modules/api-studio/services/openapi'
-import { createEmptyRequest } from '@/modules/api-studio/services/requestBuilder'
+import { createEmptyRequest, urlEncodedRows } from '@/modules/api-studio/services/requestBuilder'
 
 const pair = (key: string, value: string, enabled = true) => ({ id: key, key, value, enabled })
 
@@ -63,9 +63,9 @@ describe('Postman import', () => {
       { name: 'upload', request: { url: 'https://a.test', auth: { type: 'ntlm' }, body: { mode: 'file', file: { src: '/tmp/cat.png' } } } }
     ])
     expect(c.requests[0].body.content).toBe('a=1')
+    expect(urlEncodedRows(c.requests[0].body).map((r) => [r.key, r.enabled])).toEqual([['a', true], ['b', false]])
     expect(c.requests[1].body).toMatchObject({ type: 'binary', binary: { fileName: 'cat.png' } })
     expect(warnings).toEqual([
-      '"form": disabled form fields were left out (b)',
       '"upload": ntlm auth is not supported and was left out',
       '"upload": choose the body file again (cat.png)'
     ])
