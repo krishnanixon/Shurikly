@@ -6,6 +6,7 @@ import type {
   CollectionRunnerOptions,
   CollectionRunnerReport
 } from '../types/api.types'
+import type { ApiTestRun, RunApiTestsInput } from '@shared/types/api-studio'
 import { prepareRequest, executeResolved, finishExecution } from './apiClient'
 import { collectFolderTreeRequests } from './folderTree'
 import { applyParentInheritance } from './inheritance'
@@ -29,28 +30,28 @@ async function runPreRequestScript(
   return res.data
 }
 
-async function runTests(
-  request: ApiRequest,
-  response: Awaited<ReturnType<typeof executeResolved>>,
-  variables: Record<string, string>
-): Promise<{ results: ApiTestResult[]; variables: Record<string, string> }> {
-  if (!request.tests?.trim()) return { results: [], variables }
-  const res = await window.electronAPI.apiStudio.runTests({
-    script: request.tests,
-    request,
-    response,
-    variables
-  })
-  return res.success && res.data ? { results: res.data.results, variables: res.data.variables ?? variables } : { results: [], variables }
+/** Runs a test script. A script that could not run at all comes back as one failed test. */
+export async function runTestScript(input: RunApiTestsInput): Promise<ApiTestRun> {
+  let error: string | undefined
+  try {
+    const res = await window.electronAPI.apiStudio.runTests(input)
+    if (res.success && res.data) return res.data
+    error = res.error
+  } catch (e) {
+    error = e instanceof Error ? e.message : undefined
+  }
+  return { results: [{ name: 'Script execution', passed: false, error: error ?? 'Test script failed to run' }] }
 }
 
 function isRequestFailed(
   response: Awaited<ReturnType<typeof executeResolved>>,
   testResults: ApiTestResult[]
 ): boolean {
-  if (response.error && !response.aborted) return true
-  if (response.status >= 400) return true
-  return testResults.some((t) => !t.passed)
+  // No response at all: nothing the tests say can make this a pass.
+  if (response.status === 0) return true
+  // With tests, they decide: a request may be meant to return a 404.
+  if (testResults.length > 0) return testResults.some((t) => !t.passed)
+  return Boolean(response.error) || response.status >= 400
 }
 
 export interface RunnerProgress {
@@ -163,8 +164,10 @@ export async function runRequestList(
     const response = finishExecution(request, await executeResolved(resolved))
     const timeMs = Math.round(performance.now() - reqStarted)
     // Later requests see what the tests saved (a login's token, a created id).
-    const tests = await runTests(request, response, runtimeVariables)
-    runtimeVariables = tests.variables
+    const tests = request.tests?.trim()
+      ? await runTestScript({ script: request.tests, request, response, variables: runtimeVariables })
+      : { results: [] }
+    runtimeVariables = tests.variables ?? runtimeVariables
     const testResults = tests.results
     const requestFailed = isRequestFailed(response, testResults)
 
