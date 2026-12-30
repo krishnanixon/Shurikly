@@ -162,7 +162,7 @@ export async function createMockServer(endpoints: DetectedEndpoint[], name: stri
     }))
   })
   if (!response.success) throw new Error(response.error ?? 'Could not create the mock server')
-  return { routes: routes.length }
+  return { routes: response.data?.routes.length ?? routes.length }
 }
 
 /** Sends the scan to AI Engineer as an OpenAPI analysis; AI Engineer's own AI consent setting still applies. */

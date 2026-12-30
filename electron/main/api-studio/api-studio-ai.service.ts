@@ -61,18 +61,19 @@ function envHint(keys?: string[], name?: string | null): string {
   return `Active environment${name ? ` "${name}"` : ''} keys (use as {{key}}): ${keys.join(', ')}`
 }
 
-function parseGeneratedRequest(raw: string): GeneratedApiRequestResult {
+export function parseGeneratedRequest(raw: string): GeneratedApiRequestResult {
   let text = raw.trim()
   const fenceMatch = text.match(/```(?:json)?\s*([\s\S]*?)```/)
   if (fenceMatch) text = fenceMatch[1].trim()
   const parsed = JSON.parse(text) as GeneratedApiRequestResult
 
-  const req = parsed.request ?? ({} as GeneratedApiRequestResult['request'])
+  const req = parsed.request
+  if (!req || Object.keys(req).length === 0) throw new Error('The AI reply did not contain a request. Try again.')
   return {
     request: {
       name: req.name || 'Generated Request',
       method: (req.method || 'GET') as GeneratedApiRequestResult['request']['method'],
-      url: req.url || 'https://api.example.com',
+      url: req.url || '',
       headers: Array.isArray(req.headers) ? req.headers : [],
       queryParams: Array.isArray(req.queryParams) ? req.queryParams : [],
       body: req.body?.type ? req.body : { type: 'none', content: '' },

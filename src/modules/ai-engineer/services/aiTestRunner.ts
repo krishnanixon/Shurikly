@@ -5,8 +5,8 @@ import { runAssertions } from '@shared/lib/ai-engineer/assertions'
 import { canAutoRun } from '@shared/lib/ai-engineer/execution-policy'
 import type { AiEngineerConfig } from '@shared/types/ai-engineer'
 import { prepareRequest, executeResolved, finishExecution } from '@/modules/api-studio/services/apiClient'
-import { createEmptyKeyValue, createDefaultAuth, createDefaultBody } from '@/modules/api-studio/services/requestBuilder'
-import { redactExecutionResult } from '@shared/lib/redact-secrets'
+import { createEmptyKeyValue, createDefaultAuth, createDefaultBody, splitUrlAndParams } from '@/modules/api-studio/services/requestBuilder'
+import { isSensitiveKey, redactExecutionResult } from '@shared/lib/redact-secrets'
 
 export interface AiTestRunProgress {
   current: number
@@ -14,12 +14,10 @@ export interface AiTestRunProgress {
   testName: string
 }
 
-function testToRequest(test: AiGeneratedTest): ApiRequest {
-  const queryString = Object.entries(test.query)
-    .filter(([, v]) => v !== '')
-    .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
-    .join('&')
-  const url = queryString && !test.url.includes('?') ? `${test.url}?${queryString}` : test.url
+/** `source` is the saved request a baseline test was made from; it supplies credentials and path values. */
+function testToRequest(test: AiGeneratedTest, source?: ApiRequest): ApiRequest {
+  const { base: url, params } = splitUrlAndParams(test.url)
+  const query = Object.entries(test.query).map(([key, value]) => ({ id: uuidv4(), key, value, enabled: true }))
 
   return {
     id: test.id,
@@ -35,20 +33,20 @@ function testToRequest(test: AiGeneratedTest): ApiRequest {
       })),
       createEmptyKeyValue()
     ],
-    queryParams: [createEmptyKeyValue()],
-    pathParams: [],
+    queryParams: [...params.filter((p) => !(p.key in test.query)), ...query, createEmptyKeyValue()],
+    pathParams: source?.pathParams ?? [],
     body:
       test.bodyType === 'json'
         ? { type: 'json', content: test.body ?? '{}' }
         : test.bodyType === 'text'
           ? { type: 'text', content: test.body ?? '' }
           : createDefaultBody(),
-    auth: createDefaultAuth(),
+    auth: source ? (source.auth ?? { type: 'inherit' }) : createDefaultAuth(),
     tests: '',
     preRequestScript: '',
     description: test.reason,
     requestType: 'http',
-    folderId: null,
+    folderId: source?.folderId ?? null,
     timeoutMs: 30_000,
     updatedAt: new Date().toISOString()
   }
@@ -124,11 +122,20 @@ export async function runAiTestSuite(options: {
     }
 
     try {
-      const request = testToRequest(test)
+      // Only for tests built from this very request, so credentials go where they always go.
+      const source =
+        !test.aiGenerated && test.category === 'functional'
+          ? options.collection?.requests.find((r) => r.id === test.endpointId)
+          : undefined
+      const request = testToRequest(test, source)
       const resolved = prepareRequest(request, {
         variables: options.variables,
         collection: options.collection ?? null
       })
+      if (!test.aiGenerated && test.category === 'auth') {
+        // The "missing auth" probe must not carry credentials from the collection's own headers.
+        for (const name of Object.keys(resolved.headers)) if (isSensitiveKey(name)) delete resolved.headers[name]
+      }
       const raw = await executeResolved(resolved)
       const response = finishExecution(request, raw)
       const assertionResults = runAssertions(test.assertions, response, test.expectedStatus)

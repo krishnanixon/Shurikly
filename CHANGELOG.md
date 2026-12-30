@@ -4,16 +4,13 @@ All notable product changes and behavior changes are recorded here.
 
 ## Unreleased
 
-- Fixed: importing the same Shurikly backup twice made two collections with the same ids, so editing or
-  deleting one changed both. Every import now gets its own ids and no folder link.
-- Fixed: Postman import stopped on a `%` in a query string and on scripts saved as plain text, cut values
-  at a second `=`, and dropped empty folders, request descriptions and binary bodies. Disabled form
-  fields, unknown auth types and folder tests that can't be imported are now listed as warnings.
-- Fixed: Postman export left out collection and folder headers and binary bodies, and cut form values at a
-  second `=`.
-- Fixed: OpenAPI export wrote `{{baseUrl}}` and `{id}` percent-encoded into paths, and left out path
-  parameters, form fields and second servers. When two requests share a method and path, the first is kept
-  and the export says which ones were left out.
+- Fixed: AI **Fix**, **Complete** and **Extract variables** replaced real tokens and passwords with
+  placeholders such as `YOUR_TOKEN`, removed disabled rows and path values, and could empty a form body.
+  Values the AI is not shown are now kept, and an empty AI reply shows an error instead of replacing the
+  request.
+- Fixed: AI Engineer's "reachable" test failed a healthy endpoint when its documentation listed a 4xx
+  response. Tests made from a collection now use that request's own auth and path values, the "missing
+  auth" test no longer sends credential headers, and query parameters in AI tests are sent.
 - Fixed: collections saved in a folder could lose work. Restarting replaced edits that had not reached
   the folder yet, a save could delete files that `git pull` had just added, and on macOS and Windows a
   request file named with capitals (`Login.request.yaml`) could be deleted. Shurikly now checks the

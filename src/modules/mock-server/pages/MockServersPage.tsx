@@ -75,6 +75,7 @@ export function MockServersPage() {
     statuses,
     selectedServerId,
     selectedRouteId,
+    routeDrafts,
     logs,
     loading,
     refresh,
@@ -82,6 +83,8 @@ export function MockServersPage() {
     refreshLogs,
     selectServer,
     selectRoute,
+    setRouteDraft: setDraftRoute,
+    discardRouteDraft,
     createServer,
     saveServer,
     deleteServer,
@@ -95,6 +98,9 @@ export function MockServersPage() {
 
   const selectedServer = servers.find((s) => s.id === selectedServerId) ?? null
   const selectedRoute = selectedServer?.routes.find((r) => r.id === selectedRouteId) ?? null
+  const draftRoute = (selectedRoute && routeDrafts[selectedRoute.id]) ?? selectedRoute
+  const hasDraft = (route: MockRoute) =>
+    route.id in routeDrafts && JSON.stringify(routeDrafts[route.id]) !== JSON.stringify(route)
   const status = selectedServerId ? statuses[selectedServerId] : undefined
 
   const [serverDraft, setServerDraft] = useState<{
@@ -102,7 +108,6 @@ export function MockServersPage() {
     host: string
     port: number
   } | null>(null)
-  const [draftRoute, setDraftRoute] = useState<MockRoute | null>(null)
   const [testResult, setTestResult] = useState<ApiExecutionResult | null>(null)
   const [testing, setTesting] = useState(false)
   const [editingResponseId, setEditingResponseId] = useState<string | null>(null)
@@ -136,13 +141,11 @@ export function MockServersPage() {
         port: selectedServer.port
       })
     } else setServerDraft(null)
-  }, [selectedServer])
+    // Only when these fields change: other saves must not reset what is being typed here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedServer?.id, selectedServer?.name, selectedServer?.host, selectedServer?.port])
 
-  useEffect(() => {
-    if (selectedRoute) setDraftRoute(structuredClone(selectedRoute))
-    else setDraftRoute(null)
-    setTestResult(null)
-  }, [selectedRoute])
+  useEffect(() => setTestResult(null), [selectedRouteId])
 
   // Keep the edited response valid when the route changes (deleted response, new route, …).
   useEffect(() => {
@@ -205,8 +208,10 @@ export function MockServersPage() {
       return
     }
     const ok = await upsertRoute(selectedServer.id, draftRoute)
-    if (ok) toast.success('Route saved')
-    else toast.error('Could not save route')
+    if (ok) {
+      setTestResult(null)
+      toast.success('Route saved')
+    } else toast.error('Could not save route')
   }
 
   async function handleToggleServer(action: 'start' | 'stop' | 'restart') {
@@ -233,7 +238,7 @@ export function MockServersPage() {
   async function handleTestRoute() {
     if (!selectedServerId || !draftRoute) return
     setTesting(true)
-    if (JSON.stringify(draftRoute) !== JSON.stringify(selectedRoute)) {
+    if (selectedRoute && hasDraft(selectedRoute)) {
       toast.info('Testing the saved route — save to test your latest edits')
     }
     const res = await window.electronAPI.mockServer.testRoute({
@@ -293,6 +298,13 @@ export function MockServersPage() {
   function updateHeaderRows(rows: HeaderRow[]) {
     setHeaderRows(rows)
     patchEditingResponse({ headers: fromHeaderRows(rows) })
+  }
+
+  function discardDraft() {
+    if (!selectedRoute) return
+    discardRouteDraft(selectedRoute.id)
+    const saved = selectedRoute.responses.find((r) => r.id === editingResponseId)
+    setHeaderRows(toHeaderRows(saved?.headers ?? {}))
   }
 
   function setActiveResponseId(id: string) {
@@ -585,6 +597,7 @@ export function MockServersPage() {
                         {route.method}
                       </span>
                       <span className="min-w-0 flex-1 truncate font-mono">{route.path}</span>
+                      {hasDraft(route) && <Badge variant="warning">unsaved</Badge>}
                       {!route.enabled && <Badge variant="secondary">off</Badge>}
                     </button>
                   ))
@@ -633,6 +646,11 @@ export function MockServersPage() {
                     <Button size="sm" onClick={() => void handleSaveRoute()}>
                       Save route
                     </Button>
+                    {selectedRoute && hasDraft(selectedRoute) && (
+                      <Button size="sm" variant="outline" onClick={discardDraft}>
+                        Discard changes
+                      </Button>
+                    )}
                     <Button
                       size="sm"
                       variant="outline"

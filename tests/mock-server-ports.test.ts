@@ -25,3 +25,26 @@ describe('mock server ports', () => {
     expect(new Set(saved.map((s) => s.port)).size).toBe(3)
   })
 })
+
+describe('importing a collection with repeated routes', () => {
+  const request = (id: string, url: string, extra = {}) => ({ id, method: 'GET' as const, url, name: id, ...extra })
+
+  it('shares one route and keeps the extra examples', async () => {
+    const server = await mockServerManager.importCollection({
+      collectionId: 'c',
+      collectionName: 'Users',
+      createNewServer: true,
+      requests: [
+        request('all', '{{baseUrl}}/users'),
+        request('admins', '{{baseUrl}}/users?role=admin'),
+        request('empty', '{{baseUrl}}/users', { exampleBody: '[]', exampleStatus: 200 }),
+        request('one', '{{baseUrl}}/users/:id'),
+        request('one again', '{{baseUrl}}/users/:userId'),
+        request('me', '{{baseUrl}}/users/me')
+      ]
+    })
+    expect(server.routes.map((r) => r.path)).toEqual(['/users', '/users/:id', '/users/me'])
+    expect(server.routes[0].responses.map((r) => r.body)).toContain('[]')
+    expect(server.routes[0].responses).toHaveLength(2)
+  })
+})

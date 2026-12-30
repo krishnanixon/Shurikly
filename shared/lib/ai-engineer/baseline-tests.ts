@@ -9,17 +9,35 @@ function absoluteUrl(baseUrl: string, path: string): string {
   return `${base}${p}`
 }
 
-function baselineFunctionalTest(analysisId: string, endpoint: ApiSpecEndpoint, baseUrl: string): AiGeneratedTest {
-  const expected = endpoint.responses.some((r) => r.status.startsWith('4'))
-    ? [400, 401, 403, 404, 422]
-    : [200, 201, 202, 204]
+/** The probe leaves out the body and required values, so the API may rightly reject it. */
+function isIncomplete(endpoint: ApiSpecEndpoint): boolean {
+  return (
+    /(?<!\{)\{[^{}]+\}(?!\})|\/:[A-Za-z_]/.test(endpoint.path) ||
+    Boolean(endpoint.requestBody?.required) ||
+    endpoint.parameters.some((p) => p.required && p.in !== 'path')
+  )
+}
+
+function expectedStatuses(endpoint: ApiSpecEndpoint, source: ApiSpec['source']): number[] {
+  const documented = endpoint.responses.map((r) => Number(r.status)).filter(Number.isInteger)
+  const expected = new Set([200, 201, 202, 204, ...documented.filter((s) => s >= 200 && s < 400)])
+  if (isIncomplete(endpoint)) {
+    for (const status of [400, 404, 422]) if (documented.includes(status)) expected.add(status)
+  }
+  // Only a collection has credentials to send; elsewhere a refusal still shows the endpoint is there.
+  if (endpoint.securityRequired && source !== 'collection') expected.add(401).add(403)
+  return [...expected]
+}
+
+function baselineFunctionalTest(analysisId: string, endpoint: ApiSpecEndpoint, spec: ApiSpec): AiGeneratedTest {
+  const expected = expectedStatuses(endpoint, spec.source)
   return {
     id: uuidv4(),
     analysisId,
     endpointId: endpoint.id,
     name: `${endpoint.method} ${endpoint.path} — reachable`,
     method: endpoint.method,
-    url: absoluteUrl(baseUrl, endpoint.path),
+    url: absoluteUrl(spec.baseUrl, endpoint.path),
     headers: {},
     query: {},
     bodyType: 'none',
@@ -62,7 +80,7 @@ function SAFE_METHOD(method: ApiSpecEndpoint['method']): boolean {
 export function generateBaselineTests(analysisId: string, spec: ApiSpec): AiGeneratedTest[] {
   const tests: AiGeneratedTest[] = []
   for (const endpoint of spec.endpoints) {
-    tests.push(baselineFunctionalTest(analysisId, endpoint, spec.baseUrl))
+    tests.push(baselineFunctionalTest(analysisId, endpoint, spec))
     const auth = baselineAuthTest(analysisId, endpoint, spec.baseUrl)
     if (auth) tests.push(auth)
   }

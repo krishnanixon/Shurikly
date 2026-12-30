@@ -26,7 +26,7 @@ import { cancelRequest as cancelHttpRequest, executeResolved, finishExecution, p
 import { applyVariableChanges, createEmptyEnvironment, enabledVariableMap, variablesForCollectionExport } from '../services/environment'
 import { validateCurl } from '../services/curlParser'
 import { exportToPostmanCollection } from '../services/postman'
-import { collectCollectionRequests, collectFolderRequests, runRequestList } from '../services/collectionRunner'
+import { collectCollectionRequests, collectFolderRequests, runRequestList, runTestScript } from '../services/collectionRunner'
 import { getDescendantFolderIds, isFolderDescendant } from '../services/folderTree'
 import { fitsInWorkspace } from '../services/collectionFiles'
 import { cloneCollection } from '../services/duplicateCollection'
@@ -128,6 +128,8 @@ interface ApiStudioState {
   deleteEnvironment: (id: string) => void
   duplicateEnvironment: (id: string) => void
   updateEnvironmentVariables: (id: string, variables: KeyValuePair[]) => void
+  /** Saves only what a script changed, onto the environment as it is now. */
+  applyScriptVariables: (id: string, before: Record<string, string>, after: Record<string, string>) => void
   setActiveEnvironment: (id: string | null) => void
   /** Move an environment into a folder-linked collection's `environments/` (or back to global with `null`). */
   setEnvironmentCollection: (id: string, collectionId: string | null) => void
@@ -375,16 +377,8 @@ async function resolveVariables(get: () => ApiStudioState, request: ApiRequest):
       throw new Error(res.error ?? 'Pre-request script failed')
     }
     if (res.data.error) throw new Error(res.data.error)
+    if (activeEnv) get().applyScriptVariables(activeEnv.id, variables, res.data.variables)
     variables = res.data.variables
-    if (activeEnv) {
-      get().updateEnvironmentVariables(
-        activeEnv.id,
-        activeEnv.variables.map((v) => ({
-          ...v,
-          value: res.data!.variables[v.key] ?? v.value
-        }))
-      )
-    }
   }
 
   return Object.keys(variables).length > 0 ? variables : undefined
@@ -446,6 +440,12 @@ export const useApiStudioStore = create<ApiStudioState>()(
         set((state) => ({
           environments: state.environments.map((e) => (e.id === id ? { ...e, variables, updatedAt: new Date().toISOString() } : e))
         }))
+      },
+
+      applyScriptVariables: (id, before, after) => {
+        const environment = get().environments.find((e) => e.id === id)
+        const updated = environment && applyVariableChanges(environment.variables, before, after)
+        if (updated) get().updateEnvironmentVariables(id, updated)
       },
 
       setActiveEnvironment: (id) => set({ activeEnvironmentId: id }),
@@ -1187,21 +1187,17 @@ export const useApiStudioStore = create<ApiStudioState>()(
         if (!tab?.response || !tab.request.tests?.trim()) return
         const activeEnv = get().environments.find((e) => e.id === get().activeEnvironmentId)
         const variables = activeEnv ? enabledVariableMap(activeEnv.variables) : undefined
-        const response = await window.electronAPI.apiStudio.runTests({
+        const { results, variables: after } = await runTestScript({
           script: tab.request.tests,
           request: tab.request,
           response: tab.response,
           variables
         })
-        if (response.success && response.data) {
-          const { results, variables: after } = response.data
-          set((state) => ({
-            tabs: state.tabs.map((t) => (t.id === tabId ? { ...t, testResults: results } : t))
-          }))
-          // Test scripts can save values for later requests, e.g. the token a login returns.
-          const updated = activeEnv && variables && after ? applyVariableChanges(activeEnv.variables, variables, after) : null
-          if (activeEnv && updated) get().updateEnvironmentVariables(activeEnv.id, updated)
-        }
+        set((state) => ({
+          tabs: state.tabs.map((t) => (t.id === tabId ? { ...t, testResults: results } : t))
+        }))
+        // Test scripts can save values for later requests, e.g. the token a login returns.
+        if (activeEnv && variables && after) get().applyScriptVariables(activeEnv.id, variables, after)
       },
 
       clearHistory: () => set({ history: [] }),

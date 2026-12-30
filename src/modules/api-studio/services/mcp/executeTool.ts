@@ -14,7 +14,7 @@ import { parseCurl } from '../curlParser'
 import { applyParentInheritance } from '../inheritance'
 import { enabledVariableMap } from '../environment'
 import { executeResolved, finishExecution, prepareRequest } from '../apiClient'
-import { collectCollectionRequests, collectFolderRequests, runRequestList } from '../collectionRunner'
+import { collectCollectionRequests, collectFolderRequests, runRequestList, runTestScript } from '../collectionRunner'
 import { applyMcpRequestPatch, mcpPairsToStored, type McpPairInput, type McpRequestPatch } from './requestFields'
 import {
   presentEnvironment,
@@ -126,16 +126,9 @@ async function resolveSendVariables(
   const res = await window.electronAPI.apiStudio.runPreRequest({ script: request.preRequestScript, variables })
   if (!res.success || !res.data) throw new ToolError(res.error ?? 'Pre-request script failed')
   if (res.data.error) throw new ToolError(res.data.error)
+  // Compared with what the script was given, so one-off `variables` are never saved.
+  if (environment) state().applyScriptVariables(environment.id, variables, res.data.variables)
   variables = res.data.variables
-  if (environment) {
-    state().updateEnvironmentVariables(
-      environment.id,
-      environment.variables.map((variable) => ({
-        ...variable,
-        value: variables[variable.key] ?? variable.value
-      }))
-    )
-  }
   return Object.keys(variables).length > 0 ? variables : undefined
 }
 
@@ -553,8 +546,10 @@ export async function executeMcpTool(
       }))
       let testResults: { name: string; passed: boolean; error?: string }[] = []
       if (request.tests?.trim()) {
-        const tests = await window.electronAPI.apiStudio.runTests({ script: request.tests, request, response: result })
-        if (tests.success && tests.data) testResults = tests.data.results
+        const before = variables ?? {}
+        const tests = await runTestScript({ script: request.tests, request, response: result, variables: before })
+        testResults = tests.results
+        if (environment && tests.variables) state().applyScriptVariables(environment.id, before, tests.variables)
       }
       return {
         ...presentExecution(result, { ...options, maxBodyChars: args.maxBodyChars }),
