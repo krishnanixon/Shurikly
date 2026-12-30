@@ -127,7 +127,14 @@ function parseResponses(raw: unknown): ApiSpecResponse[] {
 function inferBaseUrl(doc: Record<string, unknown>): string {
   const servers = doc.servers
   if (Array.isArray(servers) && servers[0] && isRecord(servers[0]) && typeof servers[0].url === 'string') {
-    return servers[0].url.replace(/\/$/, '')
+    // `{name}` in a server URL stands for its declared default.
+    const variables = isRecord(servers[0].variables) ? servers[0].variables : {}
+    return servers[0].url
+      .replace(/\{([^{}]+)\}/g, (token, name: string) => {
+        const variable = variables[name]
+        return isRecord(variable) && typeof variable.default === 'string' ? variable.default : token
+      })
+      .replace(/\/$/, '')
   }
   return 'https://api.example.com'
 }

@@ -7,7 +7,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/components/ui
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/shared/components/ui/dialog'
 import { cn } from '@/shared/lib/utils'
 import { exportToPostmanCollection } from '../services/postman'
-import { exportToOpenApi } from '../services/openapi'
+import { buildOpenApi, exportToOpenApi } from '../services/openapi'
 import { buildCollectionMarkdown, type CollectionDocumentOptions } from '../services/collectionDocument'
 import { buildCurlBundle, collectionForExport, resolveCollectionMarkdown, saveCollectionDocument } from '../services/collectionExport'
 import {
@@ -134,7 +134,9 @@ export function CollectionExportDialog({ open, onOpenChange, collection }: Colle
       if (apiFormat === 'postman') {
         await saveFile('postman', exportToPostmanCollection(exported, exportVariables()), 'Postman collection')
       } else if (apiFormat === 'openapi') {
-        await saveFile('openapi', exportToOpenApi(exported), 'OpenAPI spec')
+        const { text, warnings } = buildOpenApi(exported)
+        await saveFile('openapi', text, 'OpenAPI spec')
+        warnings.forEach((w) => toast.warning(w))
       } else if (apiFormat === 'native') {
         await saveFile('native', JSON.stringify(exported, null, 2), `${PRODUCT_NAME} collection`)
       } else {

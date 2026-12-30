@@ -4,17 +4,13 @@ import type { ApiCollection, KeyValuePair } from '../types/api.types'
 const copyRows = (rows: KeyValuePair[] | undefined) => rows?.map((row) => ({ ...row, id: uuidv4() }))
 
 /**
- * A detached copy of a collection with fresh ids. The copy is workspace-only: it does not
- * inherit the original's folder link or Code Scanner origin, so neither can overwrite it.
+ * The same collection with fresh ids. The result is workspace-only: it does not inherit the
+ * original's folder link or Code Scanner origin, so neither can overwrite it.
  */
-export function cloneCollection(source: ApiCollection, existingNames: string[]): ApiCollection {
+export function withFreshIds(source: ApiCollection): ApiCollection {
   const rest = structuredClone(source)
   delete rest.folder
   delete rest.source
-  const now = new Date().toISOString()
-  const taken = new Set(existingNames)
-  let name = `${source.name} (copy)`
-  for (let n = 2; taken.has(name); n++) name = `${source.name} (copy ${n})`
 
   const folderIds = new Map(rest.folders.map((f) => [f.id, uuidv4()]))
   const folderId = (id: string | null | undefined) => (id ? (folderIds.get(id) ?? null) : null)
@@ -22,7 +18,6 @@ export function cloneCollection(source: ApiCollection, existingNames: string[]):
   return {
     ...rest,
     id: uuidv4(),
-    name,
     headers: copyRows(rest.headers),
     folders: rest.folders.map((f) => ({
       ...f,
@@ -31,8 +26,15 @@ export function cloneCollection(source: ApiCollection, existingNames: string[]):
       headers: copyRows(f.headers)
     })),
     requests: rest.requests.map((r) => ({ ...r, id: uuidv4(), folderId: folderId(r.folderId) })),
-    documents: rest.documents?.map((d) => ({ ...d, id: uuidv4() })),
-    createdAt: now,
-    updatedAt: now
+    documents: rest.documents?.map((d) => ({ ...d, id: uuidv4() }))
   }
+}
+
+/** A detached copy of a collection, named so it can sit next to the original. */
+export function cloneCollection(source: ApiCollection, existingNames: string[]): ApiCollection {
+  const taken = new Set(existingNames)
+  let name = `${source.name} (copy)`
+  for (let n = 2; taken.has(name); n++) name = `${source.name} (copy ${n})`
+  const now = new Date().toISOString()
+  return { ...withFreshIds(source), name, createdAt: now, updatedAt: now }
 }
