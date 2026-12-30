@@ -4,6 +4,11 @@ All notable product changes and behavior changes are recorded here.
 
 ## Unreleased
 
+- Fixed: a pre-request script could overwrite disabled variables with the same name, lose variables it
+  created, and undo edits made while it ran. Only what the script changed is saved now, and one-off
+  variables passed by an MCP client are no longer saved. MCP test scripts can read and set variables.
+- Fixed: the collection runner failed every 4xx and 5xx response, even when the request's own tests
+  expected it. Tests now decide when a request has them. A test script that could not run counts as failed.
 - Fixed: collections saved in a folder could lose work. Restarting replaced edits that had not reached
   the folder yet, a save could delete files that `git pull` had just added, and on macOS and Windows a
   request file named with capitals (`Login.request.yaml`) could be deleted. Shurikly now checks the
