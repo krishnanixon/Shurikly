@@ -206,7 +206,7 @@ export function registerNetworkHandlers(getMainWindow: () => BrowserWindow | nul
     IPC_CHANNELS.API_STUDIO_WS_CONNECT,
     [schema.object({
       connectionId: ipcSchemas.id,
-      url: schema.string({ min: 1, max: 32_768 }),
+      url: schema.string({ min: 1, max: 1_000_000 }),
       headers: stringMap,
       params: stringMap,
       timeoutMs: schema.optional(schema.number({ integer: true, min: 100, max: 3_600_000 })),

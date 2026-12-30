@@ -38,7 +38,7 @@ export function RequestTabBar() {
 
   const [editingTabId, setEditingTabId] = useState<string | null>(null)
   const [nameDraft, setNameDraft] = useState('')
-  const [pendingCloseId, setPendingCloseId] = useState<string | null>(null)
+  const [pendingClose, setPendingClose] = useState<{ unsaved: number; close: () => void } | null>(null)
   const [exportTabId, setExportTabId] = useState<string | null>(null)
   const [dragTabId, setDragTabId] = useState<string | null>(null)
   const [dropTarget, setDropTarget] = useState<{ id: string; position: 'before' | 'after' } | null>(null)
@@ -94,16 +94,17 @@ export function RequestTabBar() {
     else updateDraft(tabId, { name: next })
   }
 
-  function requestClose(tabId: string) {
-    const tab = tabs.find((t) => t.id === tabId)
-    if (tab?.dirty) setPendingCloseId(tabId)
-    else closeTab(tabId)
+  /** Closes tabs, asking first when any of them has unsaved edits. */
+  function requestClose(closing: typeof tabs, close: () => void) {
+    const unsaved = closing.filter((t) => t.dirty).length
+    if (unsaved > 0) setPendingClose({ unsaved, close })
+    else close()
   }
 
   return (
     <>
     <div ref={stripRef} className="scrollbar-none flex h-8 shrink-0 items-stretch overflow-x-auto border-b border-border/60 bg-muted/25">
-      {tabs.map((tab) => {
+      {tabs.map((tab, index) => {
         const isActive = tab.id === activeTabId
         const method = requestProtocolLabel(tab.request)
         const isEditing = editingTabId === tab.id
@@ -142,7 +143,7 @@ export function RequestTabBar() {
                 onMouseDown={(e) => {
                   if (e.button === 1) {
                     e.preventDefault()
-                    requestClose(tab.id)
+                    requestClose([tab], () => closeTab(tab.id))
                   }
                 }}
                 className={cn(
@@ -193,7 +194,7 @@ export function RequestTabBar() {
                   <button
                     onClick={(e) => {
                       e.stopPropagation()
-                      requestClose(tab.id)
+                      requestClose([tab], () => closeTab(tab.id))
                     }}
                     className="flex h-4 w-4 shrink-0 items-center justify-center rounded opacity-0 transition-opacity hover:bg-muted group-hover:opacity-100"
                   >
@@ -217,9 +218,15 @@ export function RequestTabBar() {
                 <Code2 className="h-3.5 w-3.5" /> Export…
               </ContextMenuItem>
               <ContextMenuSeparator />
-              <ContextMenuItem onSelect={() => requestClose(tab.id)}>Close</ContextMenuItem>
-              <ContextMenuItem onSelect={() => closeOtherTabs(tab.id)}>Close others</ContextMenuItem>
-              <ContextMenuItem onSelect={() => closeTabsToRight(tab.id)}>Close to the right</ContextMenuItem>
+              <ContextMenuItem onSelect={() => requestClose([tab], () => closeTab(tab.id))}>Close</ContextMenuItem>
+              <ContextMenuItem
+                onSelect={() => requestClose(tabs.filter((t) => t.id !== tab.id), () => closeOtherTabs(tab.id))}
+              >
+                Close others
+              </ContextMenuItem>
+              <ContextMenuItem onSelect={() => requestClose(tabs.slice(index + 1), () => closeTabsToRight(tab.id))}>
+                Close to the right
+              </ContextMenuItem>
             </ContextMenuContent>
           </ContextMenu>
         )
@@ -234,14 +241,18 @@ export function RequestTabBar() {
       </button>
     </div>
     <ConfirmDialog
-      open={pendingCloseId !== null}
-      onOpenChange={(open) => !open && setPendingCloseId(null)}
+      open={pendingClose !== null}
+      onOpenChange={(open) => !open && setPendingClose(null)}
       title="Discard unsaved changes?"
-      description="This request has unsaved edits. Closing the tab will lose them."
+      description={
+        pendingClose && pendingClose.unsaved > 1
+          ? `${pendingClose.unsaved} requests have unsaved edits. Closing their tabs will lose them.`
+          : 'A request has unsaved edits. Closing its tab will lose them.'
+      }
       confirmLabel="Discard"
       onConfirm={() => {
-        if (pendingCloseId) closeTab(pendingCloseId)
-        setPendingCloseId(null)
+        pendingClose?.close()
+        setPendingClose(null)
       }}
     />
     <RequestExportDialog

@@ -14,7 +14,7 @@ export const SNIPPET_LANGUAGES: { id: SnippetLanguage; label: string }[] = [
   { id: 'php', label: 'PHP (cURL)' }
 ]
 
-function buildFullUrl(url: string, params: Record<string, string>): string {
+export function buildFullUrl(url: string, params: Record<string, string>): string {
   const entries = Object.entries(params)
   if (entries.length === 0) return url
   const qs = entries.map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join('&')
@@ -107,9 +107,11 @@ function generateCurl(
 
 function generateFetch(method: string, url: string, headers: Record<string, string>, body: string | undefined): string {
   const fields: Record<string, string> = { method: `'${method}'`, headers: indent(JSON.stringify(headers, null, 2), 1) }
-  if (body) fields.body = JSON.stringify(body)
+  const bodyAllowed = method !== 'GET' && method !== 'HEAD'
+  if (body && bodyAllowed) fields.body = JSON.stringify(body)
 
   return [
+    ...(body && !bodyAllowed ? [`// fetch cannot send a body with ${method}, so this request's body is left out.`] : []),
     `fetch('${url}', ${objectLiteral(fields)})`,
     `  .then((res) => res.json())`,
     `  .then((data) => console.log(data))`,
