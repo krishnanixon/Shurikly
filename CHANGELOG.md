@@ -4,6 +4,11 @@ All notable product changes and behavior changes are recorded here.
 
 ## Unreleased
 
+- Fixed: getting an OAuth 2.0 token sent `{{variables}}` as plain text and ignored the proxy, CA and
+  client certificate settings. Variables come from the active environment, and one that is not defined
+  is reported before anything is sent.
+- Fixed: creating a mock server failed when a collection had two requests with the same method and path.
+  They now share one route, and extra example responses are added to it.
 - Fixed: collections saved in a folder could lose work. Restarting replaced edits that had not reached
   the folder yet, a save could delete files that `git pull` had just added, and on macOS and Windows a
   request file named with capitals (`Login.request.yaml`) could be deleted. Shurikly now checks the
