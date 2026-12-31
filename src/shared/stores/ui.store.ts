@@ -23,9 +23,6 @@ export type VisualTheme =
 
 export type LayoutStyle = 'comfortable' | 'compact' | 'spacious'
 
-/** How primary app navigation is presented */
-export type NavChromeStyle = 'sidebar' | 'header'
-
 export const VISUAL_THEME_META: Record<
   VisualTheme,
   { label: string; swatch: string; description: string }
@@ -46,17 +43,6 @@ export const LAYOUT_STYLE_META: Record<LayoutStyle, { label: string; description
   comfortable: { label: 'Comfortable', description: 'Balanced spacing and rounded corners' },
   compact: { label: 'Compact', description: 'Tighter density for more content' },
   spacious: { label: 'Spacious', description: 'Generous whitespace and soft corners' }
-}
-
-export const NAV_CHROME_STYLE_META: Record<NavChromeStyle, { label: string; description: string }> = {
-  sidebar: {
-    label: 'Sidebar',
-    description: 'Classic left navigation rail with collapsible sections'
-  },
-  header: {
-    label: 'Header menus',
-    description: 'Hide the sidebar and navigate from top menu categories'
-  }
 }
 
 function applyVisualTheme(theme: VisualTheme) {
@@ -84,20 +70,12 @@ function isLayoutStyle(value: string): value is LayoutStyle {
 }
 
 interface UIState {
-  sidebarCollapsed: boolean
-  commandPaletteOpen: boolean
   visualTheme: VisualTheme
   layoutStyle: LayoutStyle
-  navChromeStyle: NavChromeStyle
   themeCustomization: ThemeCustomization
   themePresets: ThemePreset[]
-  setSidebarCollapsed: (collapsed: boolean) => void
-  toggleSidebar: () => void
-  setCommandPaletteOpen: (open: boolean) => void
-  toggleCommandPalette: () => void
   setVisualTheme: (theme: VisualTheme) => void
   setLayoutStyle: (style: LayoutStyle) => void
-  setNavChromeStyle: (style: NavChromeStyle) => void
   /** Patch one or more customization fields and apply them immediately. */
   setThemeCustomization: (patch: Partial<ThemeCustomization>) => void
   resetThemeCustomization: () => void
@@ -111,18 +89,11 @@ interface UIState {
 export const useUIStore = create<UIState>()(
   persist(
     (set, get) => ({
-      sidebarCollapsed: false,
-      commandPaletteOpen: false,
       visualTheme: 'default',
       layoutStyle: 'comfortable',
-      navChromeStyle: 'sidebar',
       themeCustomization: DEFAULT_CUSTOMIZATION,
       themePresets: [],
 
-      setSidebarCollapsed: (collapsed) => set({ sidebarCollapsed: collapsed }),
-      toggleSidebar: () => set({ sidebarCollapsed: !get().sidebarCollapsed }),
-      setCommandPaletteOpen: (open) => set({ commandPaletteOpen: open }),
-      toggleCommandPalette: () => set({ commandPaletteOpen: !get().commandPaletteOpen }),
 
       setVisualTheme: (theme) => {
         runThemeTransition()
@@ -135,7 +106,6 @@ export const useUIStore = create<UIState>()(
         set({ layoutStyle: style })
       },
 
-      setNavChromeStyle: (style) => set({ navChromeStyle: style }),
 
       setThemeCustomization: (patch) => {
         const next = normalizeCustomization({ ...get().themeCustomization, ...patch })
@@ -194,10 +164,8 @@ export const useUIStore = create<UIState>()(
       name: 'ai-studio-ui',
       version: 2,
       partialize: (state) => ({
-        sidebarCollapsed: state.sidebarCollapsed,
         visualTheme: state.visualTheme,
         layoutStyle: state.layoutStyle,
-        navChromeStyle: state.navChromeStyle,
         themeCustomization: state.themeCustomization,
         themePresets: state.themePresets
       }),

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AlertTriangle, Bug, CheckCircle2, Clipboard, FileClock, RefreshCw } from 'lucide-react'
 import { toast } from 'sonner'
 import type { BugReport, BugReportCategory, BugReportSeverity, LogEntry } from '@shared/types'
+import { REPOSITORY_URL } from '@shared/constants/product'
 import { Badge } from '@/shared/components/ui/badge'
 import { Button } from '@/shared/components/ui/button'
 import { Card } from '@/shared/components/ui/card'
@@ -9,20 +10,6 @@ import { Input } from '@/shared/components/ui/input'
 import { Textarea } from '@/shared/components/ui/textarea'
 import { writeClipboardText } from '@/shared/lib/clipboard'
 import { ModulePage, PageContent, PageHeader } from '@/shared/components/layout/ModulePage'
-
-const RELEASES = [
-  {
-    version: '1.0.0',
-    date: '2026-08-24',
-    changes: [
-      'Added a Diagnostics center with searchable runtime logs.',
-      'Added local bug and crash reports with optional diagnostic context.',
-      'Added global renderer error and unhandled promise capture.',
-      'Added automatic redaction of common credentials in attached diagnostics.'
-    ],
-    breaking: ['Bug reports are stored locally; no external issue tracker is contacted.']
-  }
-]
 
 const controlClass =
   'h-9 w-full rounded-lg border border-input bg-background px-3 text-[13px] outline-none focus:ring-2 focus:ring-ring/20'
@@ -306,25 +293,14 @@ export function DiagnosticsPage() {
                 <CheckCircle2 className="h-4 w-4 text-emerald-500" />
                 <h2 className="text-sm font-semibold">Change log</h2>
               </div>
-              {RELEASES.map((release) => (
-                <section key={release.version} className="border-l-2 border-border pl-4">
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-semibold">Version {release.version}</span>
-                    <span className="text-xs text-muted-foreground">{release.date}</span>
-                  </div>
-                  <ul className="mt-2 list-disc space-y-1 pl-4 text-sm text-muted-foreground">
-                    {release.changes.map((change) => (
-                      <li key={change}>{change}</li>
-                    ))}
-                  </ul>
-                  <p className="mt-3 text-xs font-medium">Behavior notes</p>
-                  <ul className="mt-1 list-disc pl-4 text-xs text-muted-foreground">
-                    {release.breaking.map((change) => (
-                      <li key={change}>{change}</li>
-                    ))}
-                  </ul>
-                </section>
-              ))}
+              <a
+                href={`${REPOSITORY_URL}/blob/master/CHANGELOG.md`}
+                target="_blank"
+                rel="noreferrer"
+                className="text-sm text-primary hover:underline"
+              >
+                See what changed in each version
+              </a>
             </Card>
           </div>
         </div>

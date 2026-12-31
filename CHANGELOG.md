@@ -4,6 +4,14 @@ All notable product changes and behavior changes are recorded here.
 
 ## Unreleased
 
+- Security: the app page no longer allows inline scripts, `eval` or direct network connections.
+- Removed: the **Navigation** and **Temperature** settings, which had no effect. Diagnostics links
+  to the full change log instead of a fixed 1.0.0 list.
+- Fixed: **Max tokens** can be typed normally; limits apply when you leave the field.
+- Fixed: the delete, copy and edit buttons that appear on hover can be reached with the keyboard.
+- Fixed: the Cookies view no longer reads a cookie out of an expiry date.
+- Fixed: a running mock server can be renamed, leaving a field unchanged no longer saves, and failed
+  actions say why (a busy port, for example). **Copy cURL** works while the server is stopped.
 - Changed: code snippets say when auth, form data or a file is not included, and keep
   `{{variables}}` readable.
 - Fixed: saving an open tab after deleting its folder no longer hides the request.

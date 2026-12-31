@@ -97,21 +97,21 @@ export function EnvironmentManagerDialog({ open, onOpenChange, initialSelectedId
                       </button>
                       <button
                         onClick={() => setRenameTarget({ id: env.id, name: env.name })}
-                        className="hidden h-5 w-5 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-background group-hover:flex"
+                        className="flex h-5 w-5 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-background opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
                         title="Rename"
                       >
                         <Pencil className="h-3 w-3" />
                       </button>
                       <button
                         onClick={() => duplicateEnvironment(env.id)}
-                        className="hidden h-5 w-5 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-background group-hover:flex"
+                        className="flex h-5 w-5 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-background opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
                         title="Duplicate"
                       >
                         <Copy className="h-3 w-3" />
                       </button>
                       <button
                         onClick={() => setDeleteTarget({ id: env.id, name: env.name })}
-                        className="hidden h-5 w-5 shrink-0 items-center justify-center rounded text-destructive hover:bg-background group-hover:flex"
+                        className="flex h-5 w-5 shrink-0 items-center justify-center rounded text-destructive hover:bg-background opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
                         title="Delete"
                       >
                         <Trash2 className="h-3 w-3" />

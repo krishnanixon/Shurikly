@@ -53,9 +53,10 @@ function statusVariant(status: number): 'success' | 'warning' | 'destructive' | 
   return 'destructive'
 }
 
-function splitCookies(setCookieHeader: string | undefined): { name: string; value: string; attrs: string }[] {
+export function splitCookies(setCookieHeader: string | undefined): { name: string; value: string; attrs: string }[] {
   if (!setCookieHeader) return []
-  return setCookieHeader.split(/,(?=[^;]+?=)/g).map((raw) => {
+  // Values are joined with commas, and dates contain one: a new cookie starts with `name=`.
+  return setCookieHeader.split(/,(?=\s*[^\s;,=]+=)/).map((raw) => {
     const cookie = raw.trim()
     const [nv, ...rest] = cookie.split(';')
     const eq = nv.indexOf('=')
@@ -349,7 +350,7 @@ export function ResponseViewer({ tabId }: { tabId: string }) {
                       <span className="break-all text-muted-foreground">{value}</span>
                       <button
                         type="button"
-                        className="hidden h-5 w-5 items-center justify-center rounded text-muted-foreground hover:bg-accent group-hover:flex"
+                        className="flex h-5 w-5 items-center justify-center rounded text-muted-foreground hover:bg-accent opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
                         title="Copy value"
                         onClick={() => copyText(key, value)}
                       >

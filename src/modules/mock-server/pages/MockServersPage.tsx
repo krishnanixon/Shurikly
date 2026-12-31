@@ -67,6 +67,10 @@ function fromHeaderRows(rows: HeaderRow[]): Record<string, string> {
   return out
 }
 
+function actionError(fallback: string): string {
+  return useMockServerStore.getState().error ?? fallback
+}
+
 export function MockServersPage() {
   const location = useLocation()
   const navigate = useNavigate()
@@ -184,17 +188,22 @@ export function MockServersPage() {
     port?: number
   }) {
     if (!selectedServer) return
-    if (running && (partial.host !== undefined || partial.port !== undefined)) {
+    // Leaving a field reports all of them; only the ones that changed count.
+    const changed = Object.fromEntries(
+      Object.entries(partial).filter(([key, value]) => value !== selectedServer[key as keyof typeof partial])
+    ) as typeof partial
+    if (Object.keys(changed).length === 0) return
+    if (running && (changed.host !== undefined || changed.port !== undefined)) {
       toast.error('Stop the server before changing host or port')
       return
     }
     const ok = await saveServer({
       ...selectedServer,
-      ...partial,
+      ...changed,
       updatedAt: new Date().toISOString()
     })
     if (ok) toast.success('Saved')
-    else toast.error('Save failed')
+    else toast.error(actionError('Save failed'))
   }
 
   async function handleSaveRoute() {
@@ -211,7 +220,7 @@ export function MockServersPage() {
     if (ok) {
       setTestResult(null)
       toast.success('Route saved')
-    } else toast.error('Could not save route')
+    } else toast.error(actionError('Could not save route'))
   }
 
   async function handleToggleServer(action: 'start' | 'stop' | 'restart') {
@@ -221,8 +230,7 @@ export function MockServersPage() {
     else if (action === 'stop') ok = await stopServer(selectedServerId)
     else ok = await restartServer(selectedServerId)
     if (!ok) {
-      const st = statuses[selectedServerId]
-      toast.error(st?.error ?? `Failed to ${action} mock server`)
+      toast.error(actionError(`Failed to ${action} mock server`))
       return
     }
     await refreshLogs(selectedServerId)
@@ -264,12 +272,12 @@ export function MockServersPage() {
   }, [baseUrl])
 
   const copyCurl = useCallback(async () => {
-    if (!status?.baseUrl || !draftRoute) return
+    if (!baseUrl || !draftRoute) return
     const path = draftRoute.path.replace(/:([a-zA-Z0-9_]+)/g, '1')
-    const url = `${status.baseUrl}${path.startsWith('/') ? path : `/${path}`}`
+    const url = `${baseUrl}${path.startsWith('/') ? path : `/${path}`}`
     await writeClipboardText(`curl -X ${draftRoute.method} "${url}"`)
     toast.success('cURL copied')
-  }, [status?.baseUrl, draftRoute])
+  }, [baseUrl, draftRoute])
 
   const editingResponse = useMemo(() => {
     if (!draftRoute) return null
@@ -432,7 +440,7 @@ export function MockServersPage() {
                 }
                 description={
                   servers.length === 0
-                    ? 'Serve fake HTTP responses on localhost so you can build and test against an API before it exists. You can also import routes from a saved collection.'
+                    ? 'Serve fake HTTP responses on localhost so you can build and test against an API before it exists. To start from a saved collection, use “Create mock server” in its menu.'
                     : 'Pick a server from the list to edit its routes and responses.'
                 }
                 action={
@@ -561,7 +569,9 @@ export function MockServersPage() {
                   description={`This removes the server and its ${selectedServer.routes.length} routes. It can't be undone.`}
                   confirmLabel="Delete server"
                   onConfirm={() =>
-                    void deleteServer(selectedServer.id).then((ok) => ok && toast.success('Deleted'))
+                    void deleteServer(selectedServer.id).then((ok) =>
+                      ok ? toast.success('Deleted') : toast.error(actionError('Could not delete the server'))
+                    )
                   }
                 />
               </div>
@@ -751,7 +761,7 @@ export function MockServersPage() {
                           </span>
                           <button
                             type="button"
-                            className="hidden rounded p-0.5 text-muted-foreground hover:text-foreground group-hover:block"
+                            className="rounded p-0.5 text-muted-foreground hover:text-foreground opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
                             onClick={(e) => {
                               e.stopPropagation()
                               addResponse(r)
@@ -763,7 +773,7 @@ export function MockServersPage() {
                           </button>
                           <button
                             type="button"
-                            className="hidden rounded p-0.5 text-muted-foreground hover:text-destructive group-hover:block"
+                            className="rounded p-0.5 text-muted-foreground hover:text-destructive opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
                             onClick={(e) => {
                               e.stopPropagation()
                               removeResponse(r.id)

@@ -192,7 +192,7 @@ export function CookieManagerDialog({ open, onOpenChange }: CookieManagerDialogP
                       <button
                         type="button"
                         title={`Delete all cookies for ${domain}`}
-                        className="hidden h-5 w-5 items-center justify-center rounded hover:bg-destructive/10 hover:text-destructive group-hover:flex"
+                        className="flex h-5 w-5 items-center justify-center rounded hover:bg-destructive/10 hover:text-destructive opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
                         onClick={(e) => {
                           e.stopPropagation()
                           void window.electronAPI.cookies.delete({ domain }).then(apply)
@@ -266,7 +266,7 @@ export function CookieManagerDialog({ open, onOpenChange }: CookieManagerDialogP
                           </td>
                           <td className="px-3 py-1.5 text-muted-foreground">{flags.join(' · ') || '—'}</td>
                           <td className="px-1 py-1">
-                            <div className="flex justify-end gap-0.5 opacity-0 group-hover:opacity-100">
+                            <div className="flex justify-end gap-0.5 opacity-0 focus-within:opacity-100 group-hover:opacity-100">
                               <button
                                 type="button"
                                 title="Edit"

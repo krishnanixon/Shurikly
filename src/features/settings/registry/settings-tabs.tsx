@@ -103,7 +103,6 @@ const TAB_META: Record<
       'gemini',
       'ollama',
       'model',
-      'temperature',
       'tokens',
       'provider'
     ],
