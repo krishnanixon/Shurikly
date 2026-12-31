@@ -74,66 +74,6 @@ export class GeminiProvider implements AIProvider {
     }
   }
 
-  async *streamChat(messages: AIChatMessage[], options: AIGenerateOptions): AsyncGenerator<string> {
-    const model = options.model || DEFAULT_GEMINI_MODEL
-    const res = await fetch(this.url(model, true), {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'x-goog-api-key': this.apiKey()
-      },
-      body: JSON.stringify(this.payload(messages, options)),
-      signal: options.signal
-    })
-    if (!res.ok || !res.body) throw new Error(await readError(res, 'Gemini stream failed'))
-    const reader = res.body.getReader()
-    const decoder = new TextDecoder()
-    let buffer = ''
-    let promptTokens = 0
-    let completionTokens = 0
-    try {
-      while (true) {
-        const { done, value } = await reader.read()
-        if (done) break
-        buffer += decoder.decode(value, { stream: true })
-        const lines = buffer.split('\n')
-        buffer = lines.pop() ?? ''
-        for (const line of lines) {
-          const trimmed = line.trim()
-          if (!trimmed.startsWith('data:')) continue
-          const payload = trimmed.slice(5).trim()
-          if (!payload || payload === '[DONE]') continue
-          try {
-            const event = JSON.parse(payload) as GeminiResponse
-            const text = extractText(event)
-            if (text) yield text
-            if (event.usageMetadata?.promptTokenCount) promptTokens = event.usageMetadata.promptTokenCount
-            if (event.usageMetadata?.candidatesTokenCount) {
-              completionTokens = event.usageMetadata.candidatesTokenCount
-            }
-          } catch {
-            // ignore malformed SSE
-          }
-        }
-      }
-    } finally {
-      reader.releaseLock()
-      recordUsage({
-        feature: options.meta?.feature ?? 'chat',
-        projectId: options.meta?.projectId,
-        model,
-        usage:
-          promptTokens || completionTokens
-            ? {
-                prompt_tokens: promptTokens,
-                completion_tokens: completionTokens,
-                total_tokens: promptTokens + completionTokens
-              }
-            : null
-      })
-    }
-  }
-
   async listModels(): Promise<AIModelOption[]> {
     return GEMINI_MODEL_CATALOG.map((m) => ({
       id: m.value,

@@ -20,7 +20,6 @@ const config = (patch: Partial<AIProviderConfig> = {}): AIProviderConfig => ({
   deepseek: { model: 'deepseek-chat' },
   openrouter: { model: 'openai/gpt-4o-mini' },
   fallbackEnabled: true,
-  promptCacheEnabled: true,
   creditGuardEnabled: true,
   dailyTokenBudget: 0,
   allowPaidFallback: false,

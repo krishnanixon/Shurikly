@@ -301,7 +301,7 @@ export function AISettings() {
       <Card className="p-5">
         <div className="flex items-center gap-2">
           <Zap className="h-4 w-4 text-primary" />
-          <h4 className="text-sm font-semibold">Fallback & cache</h4>
+          <h4 className="text-sm font-semibold">Fallback</h4>
         </div>
         <div className="mt-4 divide-y divide-border/60">
           <ToggleRow
@@ -324,13 +324,6 @@ export function AISettings() {
               ))}
             </select>
           </Field>
-          <ToggleRow
-            label="Prompt cache"
-            description="Reuse recent identical prompts for titles and summaries."
-            checked={config?.promptCacheEnabled ?? true}
-            onChange={(v) => setConfig({ promptCacheEnabled: v })}
-            className="pt-3"
-          />
         </div>
       </Card>
 
@@ -340,12 +333,12 @@ export function AISettings() {
           <h4 className="text-sm font-semibold">API credit protection</h4>
         </div>
         <p className="mt-1 text-[11px] text-muted-foreground">
-          Enforced at connection time so document generation and other AI calls cannot overspend.
+          Applies to every AI call that goes to a cloud provider.
         </p>
         <div className="mt-4 divide-y divide-border/60">
           <ToggleRow
             label="Credit guard"
-            description="Cap max tokens, block duplicate document generates, and skip a second paid API call after a failure."
+            description="Cap max tokens and never repeat a paid API call after a failure."
             checked={config?.creditGuardEnabled ?? true}
             onChange={(v) => setConfig({ creditGuardEnabled: v })}
           />
@@ -360,7 +353,7 @@ export function AISettings() {
         <div className="mt-4">
           <Field
             label="Daily token budget"
-            hint="0 means unlimited. Document generation stops when today's recorded tokens would exceed this."
+            hint="0 means unlimited. AI calls to cloud providers stop when today's tokens would exceed this. Local models don't count."
           >
             <Input
               type="number"

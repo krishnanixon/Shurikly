@@ -52,15 +52,9 @@ export interface AIProvider {
   /** Non-streaming completion — used for titles, summaries, cleanup, etc. */
   chat(messages: AIChatMessage[], options: AIGenerateOptions): Promise<AIChatResult>
 
-  /** Streaming completion — yields text deltas as they arrive. */
-  streamChat(messages: AIChatMessage[], options: AIGenerateOptions): AsyncGenerator<string>
-
   /** Models the provider currently exposes. */
   listModels(): Promise<AIModelOption[]>
 
   /** Cheap connectivity / configuration probe (never spends tokens). */
   healthCheck(): Promise<ProviderHealth>
-
-  /** Optional — vector embeddings for semantic memory. */
-  embeddings?(input: string[], model?: string): Promise<number[][]>
 }

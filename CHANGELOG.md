@@ -4,7 +4,17 @@ All notable product changes and behavior changes are recorded here.
 
 ## Unreleased
 
-- Security: the app page no longer allows inline scripts, `eval` or direct network connections.
+- Removed: the **Prompt cache** setting, which had no effect.
+- Fixed: credit protection also turns off the OpenAI client's own retries, and the daily budget
+  counts cloud tokens only, per local day.
+- Fixed: AI Engineer keeps its baseline tests when the AI call fails and says why AI tests are
+  missing. Every failed test shows its own explanation, based on the response body.
+- Fixed: long questions fit the local model's context, and the reply says when reference material
+  was shortened.
+- Fixed: **Stop** in the assistant cancels the AI call instead of only hiding the answer, and no
+  backup provider is started.
+- Fixed: **Hybrid** mode really uses the local model for light work: short questions, explanations,
+  notes and reviews.
 - Removed: the **Navigation** and **Temperature** settings, which had no effect. Diagnostics links
   to the full change log instead of a fixed 1.0.0 list.
 - Fixed: **Max tokens** can be typed normally; limits apply when you leave the field.

@@ -23,6 +23,13 @@ function isMessage(value: unknown): value is AssistantMessage {
   return (m?.role === 'user' || m?.role === 'assistant') && typeof m.content === 'string' && m.content.trim().length > 0
 }
 
+/** The answer being written. The panel asks one question at a time. */
+let current: AbortController | null = null
+
+export function cancelAssistantReply(): void {
+  current?.abort()
+}
+
 export async function assistantReply(input: unknown, reference?: unknown): Promise<AssistantReply> {
   if (!Array.isArray(input) || !input.every(isMessage) || input.at(-1)?.role !== 'user') throw new Error('Type a message first')
   const turns = input.slice(-MAX_TURNS).map((m) => ({ role: m.role, content: redactText(m.content.slice(0, MAX_MESSAGE_CHARS)) }))
@@ -31,11 +38,14 @@ export async function assistantReply(input: unknown, reference?: unknown): Promi
     const last = turns[turns.length - 1]
     last.content = `<reference>\n${redactText(reference.slice(0, MAX_REFERENCE_CHARS))}\n</reference>\n\n${last.content}`
   }
+  current?.abort()
+  const controller = (current = new AbortController())
   const result = await aiRouter.chat([{ role: 'system', content: SYSTEM }, ...turns], {
     temperature: 0.3,
     maxTokens: 8192,
-    requestType: 'CODE_GENERATION',
+    requestType: 'CHAT',
+    signal: controller.signal,
     meta: { feature: 'assistant-chat' }
   })
-  return { text: result.text, model: result.model, provider: result.provider }
+  return { text: result.text, model: result.model, provider: result.provider, shortened: result.shortened }
 }

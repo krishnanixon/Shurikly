@@ -20,6 +20,7 @@ interface RecordUsageInput {
   completionTokens: number
   totalTokens: number
   estimatedCost: number
+  local?: boolean
 }
 
 let cache: ApiUsageRecord[] | null = null
@@ -63,15 +64,17 @@ export class UsageRepository {
       completionTokens: Math.round(input.completionTokens),
       totalTokens: Math.round(input.totalTokens),
       estimatedCost: input.estimatedCost,
-      createdAt: new Date().toISOString()
+      createdAt: new Date().toISOString(),
+      ...(input.local ? { local: true } : {})
     }
     save([...load(), record].slice(-MAX_RECORDS))
   }
 
-  async getTodayTokenTotal(): Promise<number> {
-    const today = new Date().toISOString().slice(0, 10)
+  /** Tokens sent to cloud providers since midnight, local time. */
+  async getTodayCloudTokens(): Promise<number> {
+    const today = new Date().toDateString()
     return sum(
-      load().filter((r) => r.createdAt.startsWith(today)),
+      load().filter((r) => !r.local && new Date(r.createdAt).toDateString() === today),
       'totalTokens'
     )
   }

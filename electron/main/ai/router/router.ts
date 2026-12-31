@@ -8,7 +8,6 @@ import {
 import { aiConfigService } from '../config/ai-config.service'
 import { getProvider } from '../providers/registry'
 import { metricsService } from '../metrics/metrics.service'
-import { promptCache } from '../cache/prompt-cache'
 import { trimMessagesForLocalModel } from '../chat-optimization'
 import {
   acquireTokenReservation,
@@ -20,16 +19,6 @@ import { withoutEnvValues } from '../env-guard'
 import { shouldAddFallback } from '@shared/lib/ai-credit-guard'
 import type { AIChatMessage, AIChatResult, AIGenerateOptions, AIProvider } from '../types'
 
-/** Non-chat request types whose identical prompts can be safely cached. */
-const CACHEABLE: ReadonlySet<AIRequestType> = new Set([
-  'TITLE',
-  'SUMMARIZATION',
-  'GRAMMAR',
-  'FORMATTING',
-  'CLEANUP',
-  'KEYWORDS'
-])
-
 interface ResolvedTarget {
   providerId: AIProviderId
   provider: AIProvider
@@ -37,9 +26,12 @@ interface ResolvedTarget {
 }
 
 class AIRouter {
-  /** Which provider handles a plain CHAT request under the current config. */
-  resolveActive(config = aiConfigService.get()): { providerId: AIProviderId; model: string } {
-    const providerId = selectProviderId(config, 'CHAT', 0)
+  /** Which provider handles a request of this type under the current config. */
+  resolveActive(
+    config = aiConfigService.get(),
+    requestType: AIRequestType = 'CHAT'
+  ): { providerId: AIProviderId; model: string } {
+    const providerId = selectProviderId(config, requestType, 0)
     return { providerId, model: resolveProviderModel(config, providerId) }
   }
 
@@ -86,8 +78,9 @@ class AIRouter {
     return order
   }
 
-  private static totalChars(messages: AIChatMessage[]): number {
-    return messages.reduce((sum, m) => sum + m.content.length, 0)
+  /** Size of what the user sends; the app's own instructions don't make a question heavy. */
+  private static promptChars(messages: AIChatMessage[]): number {
+    return messages.filter((m) => m.role !== 'system').reduce((sum, m) => sum + m.content.length, 0)
   }
 
   private static prepareMessages(
@@ -97,58 +90,18 @@ class AIRouter {
     return providerId === 'ollama' ? trimMessagesForLocalModel(messages) : messages
   }
 
-  async *streamChat(raw: AIChatMessage[], options: AIGenerateOptions): AsyncGenerator<string> {
+  async chat(raw: AIChatMessage[], options: AIGenerateOptions): Promise<AIChatResult & { provider?: string; shortened?: boolean }> {
     const messages = withoutEnvValues(raw)
     const config = aiConfigService.get()
     const limited = prepareGenerateOptions(options, config)
     const requestType = limited.requestType ?? 'CHAT'
-    const order = this.buildOrder(config, requestType, AIRouter.totalChars(messages), limited.model)
+    const order = this.buildOrder(config, requestType, AIRouter.promptChars(messages), limited.model)
     if (order.length === 0) throw new Error('No AI provider is available.')
 
     let lastError: unknown
     for (let i = 0; i < order.length; i++) {
       const { providerId, provider, model } = order[i]
       const prepared = AIRouter.prepareMessages(providerId, messages)
-      const started = Date.now()
-      let produced = false
-      let reservation = 0
-      try {
-        reservation = await acquireTokenReservation(config, providerId, limited.maxTokens)
-        for await (const chunk of provider.streamChat(prepared, { ...limited, model })) {
-          produced = true
-          yield chunk
-        }
-        metricsService.record(providerId, { responseMs: Date.now() - started })
-        return
-      } catch (error) {
-        lastError = error
-        if (error instanceof CreditBudgetError || produced || i === order.length - 1) throw error
-      } finally {
-        releaseTokenReservation(reservation)
-      }
-    }
-    throw lastError instanceof Error ? lastError : new Error('AI request failed')
-  }
-
-  async chat(raw: AIChatMessage[], options: AIGenerateOptions): Promise<AIChatResult & { provider?: string }> {
-    const messages = withoutEnvValues(raw)
-    const config = aiConfigService.get()
-    const limited = prepareGenerateOptions(options, config)
-    const requestType = limited.requestType ?? 'CHAT'
-    const order = this.buildOrder(config, requestType, AIRouter.totalChars(messages), limited.model)
-    if (order.length === 0) throw new Error('No AI provider is available.')
-
-    const cacheable = config.promptCacheEnabled && CACHEABLE.has(requestType)
-
-    let lastError: unknown
-    for (let i = 0; i < order.length; i++) {
-      const { providerId, provider, model } = order[i]
-      const prepared = AIRouter.prepareMessages(providerId, messages)
-
-      if (cacheable) {
-        const cached = promptCache.get(providerId, model, prepared)
-        if (cached) return { text: cached, model }
-      }
 
       const started = Date.now()
       let reservation = 0
@@ -160,11 +113,11 @@ class AIRouter {
           tokens: result.totalTokens,
           tokensPerSec: result.tokensPerSec
         })
-        if (cacheable) promptCache.set(providerId, model, prepared, result.text)
-        return { ...result, provider: provider.label }
+        const shortened = AIRouter.promptChars(prepared) < AIRouter.promptChars(messages)
+        return { ...result, provider: provider.label, shortened }
       } catch (error) {
         lastError = error
-        if (error instanceof CreditBudgetError || i === order.length - 1) throw error
+        if (error instanceof CreditBudgetError || limited.signal?.aborted || i === order.length - 1) throw error
       } finally {
         releaseTokenReservation(reservation)
       }

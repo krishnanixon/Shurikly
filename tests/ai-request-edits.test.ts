@@ -10,6 +10,7 @@ import { runAiTestSuite } from '@/modules/ai-engineer/services/aiTestRunner'
 
 const chat = vi.hoisted(() => vi.fn())
 vi.mock('../electron/main/ai', () => ({ aiRouter: { chat } }))
+vi.mock('../electron/main/infra/workspace-store', () => ({ workspaceStore: { load: () => ({ payload: null }) } }))
 vi.mock('../electron/main/infra/logger.service', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }))
 
 const pair = (key: string, value: string, enabled = true) => ({ id: key + value, key, value, enabled })

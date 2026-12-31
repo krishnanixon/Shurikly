@@ -86,8 +86,6 @@ export interface AIProviderConfig {
   secondaryProvider: CloudProviderId | null
   /** Fall back to the other provider if the primary is offline mid-request. */
   fallbackEnabled: boolean
-  /** Reuse recent identical prompts instead of re-calling the model. */
-  promptCacheEnabled: boolean
   /**
    * Root-level credit protection applied at connection time. Caps max_tokens,
    * blocks duplicate document generation, and skips extra paid retries.
@@ -115,7 +113,6 @@ export interface AIProviderConfigPatch {
   claudeCode?: Partial<NamedModelConfig>
   secondaryProvider?: CloudProviderId | null
   fallbackEnabled?: boolean
-  promptCacheEnabled?: boolean
   creditGuardEnabled?: boolean
   dailyTokenBudget?: number
   allowPaidFallback?: boolean
@@ -170,4 +167,6 @@ export interface AssistantReply {
   text: string
   model: string
   provider?: string
+  /** Part of the reference was left out to fit a local model. */
+  shortened?: boolean
 }

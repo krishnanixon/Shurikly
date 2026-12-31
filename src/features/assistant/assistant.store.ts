@@ -63,6 +63,11 @@ interface AssistantState {
 /** Bumped by Stop and by deleting chats so a late reply is dropped. */
 let generation = 0
 
+function dropReply(): void {
+  generation++
+  void window.electronAPI?.ai?.cancelChat?.()
+}
+
 /** Chats are saved on disk, so secrets and environment values are removed before they are stored. */
 function withoutSecrets(text: string): string {
   const { environments, collections } = useApiStudioStore.getState()
@@ -126,7 +131,7 @@ export const useAssistantStore = create<AssistantState>()(
         if (chat) set({ activeId: id, collectionId: chat.collectionId })
       },
       deleteChat: (id) => {
-        if (get().busyId === id) generation++
+        if (get().busyId === id) dropReply()
         set((s) => ({
           chats: s.chats.filter((c) => c.id !== id),
           activeId: s.activeId === id ? null : s.activeId,
@@ -134,7 +139,7 @@ export const useAssistantStore = create<AssistantState>()(
         }))
       },
       deleteAllChats: () => {
-        generation++
+        dropReply()
         set({ chats: [], activeId: null, busyId: null })
       },
       askAbout: (context, question) => set({ open: true, attachment: context, draft: question }),
@@ -165,7 +170,9 @@ export const useAssistantStore = create<AssistantState>()(
             id,
             role: 'assistant',
             content: withoutSecrets(result.data.text),
-            meta: [result.data.provider, result.data.model].filter((v) => v && v !== 'default').join(' · ')
+            meta: [result.data.provider, result.data.model, result.data.shortened && 'reference shortened to fit']
+              .filter((v) => v && v !== 'default')
+              .join(' · ')
           }
         } catch (error) {
           const reason = error instanceof Error ? error.message : String(error)
@@ -185,7 +192,7 @@ Without an AI provider you can still use **Write docs** and **Update overview** 
         if (run === generation) set((s) => ({ chats: append(s.chats, chat.id, reply), busyId: null }))
       },
       stop: () => {
-        generation++
+        dropReply()
         set({ busyId: null })
       }
     }),

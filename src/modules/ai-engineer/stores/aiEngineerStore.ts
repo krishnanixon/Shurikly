@@ -43,6 +43,9 @@ interface AiEngineerState {
   analyzeFailure: (run: AiTestRun, testId: string) => Promise<AiFailureAnalysis | null>
 }
 
+/** Each explanation can be an AI call, so a suite that fails throughout doesn't start dozens. */
+const MAX_FAILURE_ANALYSES = 10
+
 export const useAiEngineerStore = create<AiEngineerState>((set, get) => ({
   config: null,
   providerOnline: null,
@@ -146,10 +149,12 @@ export const useAiEngineerStore = create<AiEngineerState>((set, get) => ({
     await get().loadAll()
 
     if (saved.success && saved.data) {
-      for (const result of saved.data.results.filter((r) => r.status === 'failed' || r.status === 'error')) {
+      for (const result of saved.data.results.filter((r) => r.status === 'failed' || r.status === 'error').slice(0, MAX_FAILURE_ANALYSES)) {
         const test = suite.tests.find((t) => t.id === result.testId)
         if (test) await get().analyzeFailure(saved.data!, result.testId)
       }
+      const explained = get().runs.find((r) => r.id === saved.data!.id)
+      if (explained) set({ activeRun: explained })
     }
 
     return saved.success && saved.data ? saved.data : run

@@ -21,6 +21,8 @@ export interface ApiUsageRecord {
   totalTokens: number
   estimatedCost: number
   createdAt: string
+  /** Ran on this machine, so it costs nothing. */
+  local?: boolean
 }
 
 export interface ApiUsageModelStat {

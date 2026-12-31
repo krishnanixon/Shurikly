@@ -137,6 +137,8 @@ export interface AiTestSuite {
   tests: AiGeneratedTest[]
   createdAt: string
   aiGenerated: boolean
+  /** Why AI tests are missing or incomplete. */
+  warning?: string
 }
 
 export interface AiAssertionResult {

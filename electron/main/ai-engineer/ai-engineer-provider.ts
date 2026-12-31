@@ -6,6 +6,7 @@ import {
   aiTestGenerationResponseSchema,
   type ParsedAiGeneratedTest
 } from '@shared/lib/ai-engineer/schemas'
+import { redactBodyContent } from '@shared/lib/redact-secrets'
 import type { ApiSpec } from '@shared/types/ai-engineer'
 
 function stripMarkdownJson(text: string): string {
@@ -13,30 +14,22 @@ function stripMarkdownJson(text: string): string {
   return fence ? fence[1].trim() : text.trim()
 }
 
-function parseWithRetry<T>(schema: { parse: (v: unknown) => T }, raw: string, label: string): T {
-  const cleaned = stripMarkdownJson(raw)
-  try {
-    return schema.parse(JSON.parse(cleaned))
-  } catch (first) {
-    logger.warn(`AI Engineer: invalid ${label} JSON, retrying`, 'AIEngineer')
-    throw first
-  }
+function parseReply<T>(schema: { parse: (v: unknown) => T }, raw: string): T {
+  return schema.parse(JSON.parse(stripMarkdownJson(raw)))
 }
 
-export class AIEngineerProvider {
-  isAvailable(): boolean {
-    try {
-      const status = aiManager.getConfig()
-      return Boolean(status.mode)
-    } catch {
-      return false
-    }
-  }
+/** Endpoints per call, so that the answer fits in its token limit. */
+const ENDPOINTS_PER_CALL = 8
+const MAX_ENDPOINTS = 40
+const MAX_TESTS_PER_CALL = 16
 
+export class AIEngineerProvider {
   async isOnline(): Promise<boolean> {
     try {
       const st = await aiManager.getStatus()
-      const active = st.providers.find((p) => p.id === st.activeProvider)
+      // In hybrid mode this work goes to another provider than a chat question does.
+      const { providerId } = aiRouter.resolveActive(st.config, 'API_GENERATION')
+      const active = st.providers.find((p) => p.id === providerId)
       return Boolean(active?.configured && active.online)
     } catch {
       return false
@@ -68,11 +61,33 @@ export class AIEngineerProvider {
     return result.text.trim()
   }
 
-  async generateTests(spec: ApiSpec, maxTests: number): Promise<ParsedAiGeneratedTest[]> {
-    const online = await this.isOnline()
-    if (!online) return []
+  /** What could be generated, with the reason when something is missing. */
+  async generateTests(spec: ApiSpec, maxTests: number): Promise<{ tests: ParsedAiGeneratedTest[]; warning?: string }> {
+    if (!(await this.isOnline())) return { tests: [], warning: 'The AI provider is offline.' }
+    const endpoints = spec.endpoints.slice(0, MAX_ENDPOINTS)
+    const tests: ParsedAiGeneratedTest[] = []
+    let unreadable = 0
+    for (let i = 0; i < endpoints.length && tests.length < maxTests; i += ENDPOINTS_PER_CALL) {
+      const limit = Math.min(MAX_TESTS_PER_CALL, maxTests - tests.length)
+      try {
+        const text = await this.requestTests(spec.baseUrl, endpoints.slice(i, i + ENDPOINTS_PER_CALL), limit)
+        try {
+          tests.push(...parseReply(aiTestGenerationResponseSchema, text).tests.slice(0, limit))
+        } catch {
+          unreadable++
+        }
+      } catch (e) {
+        const reason = e instanceof Error ? e.message : 'The AI request failed'
+        logger.error(reason, 'AIEngineer')
+        return { tests, warning: reason }
+      }
+    }
+    if (unreadable) return { tests, warning: 'Some AI answers could not be read, so tests are missing.' }
+    if (spec.endpoints.length > MAX_ENDPOINTS) return { tests, warning: `AI tests cover the first ${MAX_ENDPOINTS} endpoints.` }
+    return { tests }
+  }
 
-    const endpointSample = spec.endpoints.slice(0, 40)
+  private async requestTests(baseUrl: string, endpoints: ApiSpec['endpoints'], maxTests: number): Promise<string> {
     const result = await aiRouter.chat(
       [
         {
@@ -80,7 +95,7 @@ export class AIEngineerProvider {
           content: `You generate API test cases. Return JSON ONLY matching:
 {"tests":[{"name","method","url","headers":{},"query":{},"body?","bodyType":"none|json|text","expectedStatus":[number],"assertions":[],"reason","riskLevel":"low|medium|high","category":"functional|edge|auth|regression","endpointId?"}]}
 Rules:
-- Use base URL prefix from spec: ${spec.baseUrl}
+- Start every URL with the given baseUrl
 - Prefer low risk GET/HEAD tests; mark mutations medium/high risk
 - Include auth tests (missing/invalid token) when securityRequired
 - Include edge cases (missing fields, invalid types) for POST/PUT/PATCH
@@ -88,10 +103,7 @@ Rules:
 - Never include real secrets; use {{token}} placeholders
 - Do not wrap in markdown`
         },
-        {
-          role: 'user',
-          content: JSON.stringify({ baseUrl: spec.baseUrl, endpoints: endpointSample }, null, 2).slice(0, 100_000)
-        }
+        { role: 'user', content: JSON.stringify({ baseUrl, endpoints }, null, 2).slice(0, 100_000) }
       ],
       {
         temperature: 0.25,
@@ -101,14 +113,7 @@ Rules:
         meta: { feature: 'ai-engineer-generate-tests' }
       }
     )
-
-    try {
-      const parsed = parseWithRetry(aiTestGenerationResponseSchema, result.text, 'test generation')
-      return parsed.tests.slice(0, maxTests)
-    } catch (e) {
-      logger.error(e instanceof Error ? e.message : 'Test generation parse failed', 'AIEngineer')
-      return []
-    }
+    return result.text
   }
 
   async analyzeFailure(payload: {
@@ -137,7 +142,11 @@ Rules:
         },
         {
           role: 'user',
-          content: JSON.stringify(payload, null, 2).slice(0, 8000)
+          content: JSON.stringify(
+            { ...payload, responseBody: redactBodyContent(payload.responseBody) },
+            null,
+            2
+          ).slice(0, 8000)
         }
       ],
       {
@@ -150,7 +159,7 @@ Rules:
     )
 
     try {
-      return parseWithRetry(aiFailureAnalysisResponseSchema, result.text, 'failure analysis')
+      return parseReply(aiFailureAnalysisResponseSchema, result.text)
     } catch {
       return null
     }

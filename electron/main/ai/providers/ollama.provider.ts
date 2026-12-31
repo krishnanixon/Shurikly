@@ -9,6 +9,14 @@ const KEEP_ALIVE = '30m'
 
 /** Smaller context window speeds up prompt evaluation on local hardware. */
 const DEFAULT_NUM_CTX = 4096
+const MAX_NUM_CTX = 16_384
+const CHARS_PER_TOKEN = 3.5
+
+/** Ollama silently drops the start of a prompt that doesn't fit, so make room for it and the answer. */
+export function contextSize(promptChars: number, answerTokens = 1024): number {
+  const needed = Math.ceil((promptChars / CHARS_PER_TOKEN + answerTokens) / 1024) * 1024
+  return Math.min(MAX_NUM_CTX, Math.max(DEFAULT_NUM_CTX, needed))
+}
 
 interface OllamaTag {
   name: string
@@ -81,7 +89,7 @@ export class OllamaProvider implements AIProvider {
         stream: false,
         keep_alive: KEEP_ALIVE,
         ...(options.json ? { format: 'json' } : {}),
-        options: this.buildOptions(options)
+        options: this.buildOptions(options, messages)
       }),
       signal: options.signal
     })
@@ -98,6 +106,7 @@ export class OllamaProvider implements AIProvider {
       feature: options.meta?.feature ?? 'chat',
       projectId: options.meta?.projectId,
       model,
+      local: true,
       usage: {
         prompt_tokens: promptTokens,
         completion_tokens: completionTokens,
@@ -112,88 +121,6 @@ export class OllamaProvider implements AIProvider {
       completionTokens,
       totalTokens: promptTokens + completionTokens,
       tokensPerSec
-    }
-  }
-
-  async *streamChat(messages: AIChatMessage[], options: AIGenerateOptions): AsyncGenerator<string> {
-    const model = this.resolveModel(options)
-    const signal = options.signal
-    let promptTokens = 0
-    let completionTokens = 0
-
-    let res: Response
-    try {
-      res = await fetch(`${this.baseUrl()}/api/chat`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model,
-          messages,
-          stream: true,
-          keep_alive: KEEP_ALIVE,
-          options: this.buildOptions(options)
-        }),
-        signal
-      })
-    } catch {
-      if (signal?.aborted) return
-      throw new Error(
-        `Cannot reach Ollama at ${this.baseUrl()}. Make sure Ollama is running (ollama serve).`
-      )
-    }
-
-    if (!res.ok || !res.body) {
-      throw new Error(`Ollama request failed (${res.status}). Is the model "${model}" installed?`)
-    }
-
-    const reader = res.body.getReader()
-    const decoder = new TextDecoder()
-    let buffer = ''
-
-    try {
-      for (;;) {
-        const { done, value } = await reader.read()
-        if (done) break
-        if (signal?.aborted) break
-        buffer += decoder.decode(value, { stream: true })
-
-        let newlineIndex: number
-        while ((newlineIndex = buffer.indexOf('\n')) >= 0) {
-          const line = buffer.slice(0, newlineIndex).trim()
-          buffer = buffer.slice(newlineIndex + 1)
-          if (!line) continue
-          try {
-            const json = JSON.parse(line) as OllamaChatResponse
-            if (json.prompt_eval_count) promptTokens = json.prompt_eval_count
-            if (json.eval_count) completionTokens = json.eval_count
-            const content = json.message?.content
-            if (content) yield content
-          } catch {
-            // Ignore partial/non-JSON lines.
-          }
-        }
-      }
-    } catch (error) {
-      if (signal?.aborted) return
-      const message = error instanceof Error ? error.message : 'Unknown Ollama error'
-      logger.error(`Ollama stream error: ${message}`, 'OllamaProvider')
-      throw new Error(message)
-    } finally {
-      try {
-        await reader.cancel()
-      } catch {
-        /* noop */
-      }
-      recordUsage({
-        feature: options.meta?.feature ?? 'chat',
-        projectId: options.meta?.projectId,
-        model,
-        usage: {
-          prompt_tokens: promptTokens,
-          completion_tokens: completionTokens,
-          total_tokens: promptTokens + completionTokens
-        }
-      })
     }
   }
 
@@ -249,33 +176,18 @@ export class OllamaProvider implements AIProvider {
     }
   }
 
-  async embeddings(input: string[], model?: string): Promise<number[][]> {
-    const embedModel = model || this.resolveModel({})
-    const results: number[][] = []
-    for (const text of input) {
-      const res = await fetch(`${this.baseUrl()}/api/embeddings`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: embedModel, prompt: text })
-      })
-      if (!res.ok) throw new Error(`Ollama embeddings failed (${res.status})`)
-      const data = (await res.json()) as { embedding?: number[] }
-      results.push(data.embedding ?? [])
-    }
-    return results
-  }
-
-  private buildOptions(options: AIGenerateOptions): Record<string, unknown> {
-    const opts: Record<string, unknown> = {
-      num_ctx: DEFAULT_NUM_CTX,
-      num_batch: 512
-    }
+  private buildOptions(options: AIGenerateOptions, messages: AIChatMessage[]): Record<string, unknown> {
+    const opts: Record<string, unknown> = { num_batch: 512 }
     if (typeof options.temperature === 'number') opts.temperature = options.temperature
     if (typeof options.maxTokens === 'number') {
       // Cap chat output length on local models — long generations block the UI.
       const cap = options.requestType === 'CHAT' ? 2048 : options.maxTokens
       opts.num_predict = Math.min(options.maxTokens, cap)
     }
+    opts.num_ctx = contextSize(
+      messages.reduce((sum, m) => sum + m.content.length, 0),
+      opts.num_predict as number | undefined
+    )
     return opts
   }
 }

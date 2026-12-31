@@ -15,13 +15,14 @@ interface RecordUsageParams {
   model: string
   projectId?: string | null
   usage?: OpenAiUsage | null
+  local?: boolean
 }
 
 /**
  * Persists token usage for a single OpenAI request. Best-effort: any failure is
  * logged and swallowed so usage tracking can never break an AI feature.
  */
-export function recordUsage({ feature, model, projectId, usage }: RecordUsageParams): void {
+export function recordUsage({ feature, model, projectId, usage, local }: RecordUsageParams): void {
   if (!usage) return
 
   const promptTokens = usage.prompt_tokens ?? 0
@@ -40,7 +41,8 @@ export function recordUsage({ feature, model, projectId, usage }: RecordUsagePar
       promptTokens,
       completionTokens,
       totalTokens,
-      estimatedCost: estimateCostUsd(model, promptTokens, completionTokens)
+      estimatedCost: estimateCostUsd(model, promptTokens, completionTokens),
+      local
     })
     .catch((e) => {
       logger.warn(`Failed to record API usage: ${e instanceof Error ? e.message : e}`, 'UsageTracker')

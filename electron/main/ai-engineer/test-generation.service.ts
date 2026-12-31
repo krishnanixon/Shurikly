@@ -19,10 +19,13 @@ export class TestGenerationService {
     const specSlice = { ...analysis.spec, endpoints }
     let tests = generateBaselineTests(analysis.id, specSlice)
 
+    let warning: string | undefined
     const maxAiTests = Math.max(0, config.maxTestsPerEndpoint * endpoints.length)
     if (config.sendApiDataToAi && maxAiTests > 0) {
-      const aiTests = await aiEngineerProvider.generateTests(specSlice, maxAiTests)
-      for (const t of aiTests) {
+      // A failed AI call must not cost the user the baseline tests.
+      const ai = await aiEngineerProvider.generateTests(specSlice, maxAiTests)
+      warning = ai.warning
+      for (const t of ai.tests) {
         if (input.categories && !input.categories.includes(t.category)) continue
         const generated: AiGeneratedTest = {
           id: uuidv4(),
@@ -60,7 +63,8 @@ export class TestGenerationService {
       name: `Tests — ${analysis.collectionName ?? analysis.spec.name}`,
       tests,
       createdAt: new Date().toISOString(),
-      aiGenerated: tests.some((t) => t.aiGenerated)
+      aiGenerated: tests.some((t) => t.aiGenerated),
+      ...(warning ? { warning } : {})
     }
 
     return aiEngineerRepository.saveSuite(suite)

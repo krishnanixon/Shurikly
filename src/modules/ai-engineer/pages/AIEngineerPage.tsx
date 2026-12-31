@@ -7,6 +7,7 @@ import { Switch } from '@/shared/components/ui/switch'
 import { Badge } from '@/shared/components/ui/badge'
 import { ScrollArea } from '@/shared/components/ui/scroll-area'
 import { Card } from '@/shared/components/ui/card'
+import type { AiFailureAnalysis } from '@shared/types/ai-engineer'
 import { useAiEngineerStore } from '../stores/aiEngineerStore'
 import { useApiStudioStore } from '@/modules/api-studio/stores/apiStudioStore'
 import { cn } from '@/shared/lib/utils'
@@ -91,11 +92,11 @@ export function AIEngineerPage() {
       return
     }
     const suite = await generateTests(selectedAnalysis.id)
-    if (suite)
-      toast.success(
-        `Generated ${suite.tests.length} tests (${suite.aiGenerated ? 'AI + baseline' : 'baseline'})`
-      )
-    else toast.error('Could not generate tests')
+    if (suite) {
+      const message = `Generated ${suite.tests.length} tests (${suite.aiGenerated ? 'AI + baseline' : 'baseline'})`
+      if (suite.warning) toast.warning(message, { description: suite.warning })
+      else toast.success(message)
+    } else toast.error('Could not generate tests')
   }, [generateTests, selectedAnalysis])
 
   const handleRun = useCallback(
@@ -107,7 +108,7 @@ export function AIEngineerPage() {
       const run = await runSuite(selectedSuite, selectedCollection, approvedMutations, envVariables)
       if (run)
         toast.success(
-          `Run complete — ${run.passed} passed, ${run.failed} failed, ${run.skipped} skipped`
+          `Run complete — ${run.passed} passed, ${run.failed} failed, ${run.errors} errors, ${run.skipped} skipped`
         )
       else toast.error('Test run failed')
     },
@@ -322,6 +323,7 @@ export function AIEngineerPage() {
                       {activeRun.passed} passed
                     </span>
                     <span className="text-destructive">{activeRun.failed} failed</span>
+                    {activeRun.errors > 0 && <span className="text-destructive">{activeRun.errors} errors</span>}
                     <span className="text-muted-foreground">{activeRun.skipped} skipped</span>
                   </span>
                 )
@@ -353,30 +355,31 @@ export function AIEngineerPage() {
                           {r.statusCode || '—'}
                         </span>
                       </div>
-                      {r.status === 'failed' && (
+                      {(r.status === 'failed' || r.status === 'error') && (
                         <p className="mt-1 text-muted-foreground">
-                          {r.assertionResults.find((a) => !a.passed)?.message ?? r.error}
+                          {r.error ?? r.assertionResults.find((a) => !a.passed)?.message}
                         </p>
                       )}
+                      <Explanation analysis={activeRun.failureAnalyses.find((a) => a.testId === r.testId)} />
                     </div>
                   ))}
                 </ScrollArea>
-                {activeRun.failureAnalyses.length > 0 && (
-                  <div className="border-t border-border px-4 py-3">
-                    <p className="mb-1 text-xs font-medium">
-                      Failure analysis {activeRun.failureAnalyses[0]?.aiGenerated && '(AI)'}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {activeRun.failureAnalyses[0]?.likelyExplanation}
-                    </p>
-                  </div>
-                )}
               </>
             )}
           </Card>
         </div>
       </PageContent>
     </ModulePage>
+  )
+}
+
+function Explanation({ analysis }: { analysis?: AiFailureAnalysis }) {
+  if (!analysis) return null
+  return (
+    <p className="mt-1">
+      {analysis.likelyExplanation} {analysis.suggestedNextStep}
+      {analysis.aiGenerated && <span className="text-muted-foreground"> (AI)</span>}
+    </p>
   )
 }
 
