@@ -585,7 +585,7 @@ export function MockServersPage() {
               <ScrollArea className="min-h-0 flex-1">
                 {selectedServer.routes.length === 0 ? (
                   <p className="px-3 py-2 text-xs text-muted-foreground">
-                    No routes. Add one or import from a collection.
+                    No routes. Add one, or use “Create Mock Server” in a collection's menu.
                   </p>
                 ) : (
                   selectedServer.routes.map((route) => (

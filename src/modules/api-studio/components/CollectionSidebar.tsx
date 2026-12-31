@@ -153,7 +153,6 @@ export function CollectionSidebar() {
   const renameRequest = useApiStudioStore((s) => s.renameRequest)
   const openRequestTab = useApiStudioStore((s) => s.openRequestTab)
   const openScratchTab = useApiStudioStore((s) => s.openScratchTab)
-  const importCollection = useApiStudioStore((s) => s.importCollection)
   const reorderCollections = useApiStudioStore((s) => s.reorderCollections)
   const moveFolder = useApiStudioStore((s) => s.moveFolder)
   const moveRequest = useApiStudioStore((s) => s.moveRequest)
@@ -309,19 +308,6 @@ export function CollectionSidebar() {
     } else {
       toast.error('Could not create mock route')
     }
-  }
-
-  async function handleImportClick() {
-    if (window.electronAPI?.apiStudio?.pickImportCollection) {
-      const res = await window.electronAPI.apiStudio.pickImportCollection()
-      if (res.success && res.data) {
-        const collectionId = importCollection(res.data)
-        if (collectionId) expandCollection(collectionId)
-        return
-      }
-      if (res.error === 'Import cancelled') return
-    }
-    setImportOpen(true)
   }
 
   async function handleOpenFolder() {
@@ -487,7 +473,7 @@ export function CollectionSidebar() {
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-        <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" title="Import collection or cURL" onClick={() => void handleImportClick()}>
+        <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" title="Import collection or cURL" onClick={() => setImportOpen(true)}>
           <Import className="h-4 w-4" />
         </Button>
         <DropdownMenu modal={false}>

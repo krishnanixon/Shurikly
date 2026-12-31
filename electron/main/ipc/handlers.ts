@@ -26,6 +26,17 @@ import { registerNetworkHandlers } from './network.handlers'
 import { registerCollectionFolderHandlers } from './collection-folder.handlers'
 import { failure, success } from './result'
 
+/** The id becomes part of a file name. */
+const providerIds = schema.literal<AIProviderId>(
+  'openai', 'ollama', 'anthropic', 'gemini', 'azure', 'openrouter', 'groq', 'deepseek', 'claude-code'
+)
+const apiKey = schema.string({ min: 1, max: 16_384 })
+const logEntry = schema.object({
+  level: schema.literal('info', 'warn', 'error', 'debug'),
+  message: schema.string({ max: 100_000 }),
+  context: schema.optional(schema.string({ max: 1_000 }))
+})
+
 export function registerIpcHandlers(getMainWindow: () => BrowserWindow | null): void {
   ipcMain.handle(IPC_CHANNELS.APP_GET_VERSION, () => app.getVersion())
 
@@ -131,7 +142,7 @@ export function registerIpcHandlers(getMainWindow: () => BrowserWindow | null): 
     }
   })
 
-  ipcMain.handle(IPC_CHANNELS.API_KEY_SET, (_e, key: string) => {
+  validatedHandle(IPC_CHANNELS.API_KEY_SET, [apiKey] as const, (_e, key) => {
     try {
       apiKeyService.setApiKey(key)
       return success()
@@ -153,7 +164,7 @@ export function registerIpcHandlers(getMainWindow: () => BrowserWindow | null): 
     }
   })
 
-  ipcMain.handle(IPC_CHANNELS.API_KEY_SET_FOR, (_e, providerId: AIProviderId, key: string) => {
+  validatedHandle(IPC_CHANNELS.API_KEY_SET_FOR, [providerIds, apiKey] as const, (_e, providerId, key) => {
     try {
       apiKeyService.setProviderKey(providerId, key)
       return success()
@@ -162,7 +173,7 @@ export function registerIpcHandlers(getMainWindow: () => BrowserWindow | null): 
     }
   })
 
-  ipcMain.handle(IPC_CHANNELS.API_KEY_DELETE_FOR, (_e, providerId: AIProviderId) => {
+  validatedHandle(IPC_CHANNELS.API_KEY_DELETE_FOR, [providerIds] as const, (_e, providerId) => {
     try {
       apiKeyService.deleteProviderKey(providerId)
       return success()
@@ -200,7 +211,7 @@ export function registerIpcHandlers(getMainWindow: () => BrowserWindow | null): 
     }
   })
 
-  ipcMain.handle(IPC_CHANNELS.AI_TEST_CONNECTION, async (_e, providerId: AIProviderId) => {
+  validatedHandle(IPC_CHANNELS.AI_TEST_CONNECTION, [providerIds] as const, async (_e, providerId) => {
     try {
       return success(await aiManager.testConnection(providerId))
     } catch (e) {
@@ -208,7 +219,7 @@ export function registerIpcHandlers(getMainWindow: () => BrowserWindow | null): 
     }
   })
 
-  ipcMain.handle(IPC_CHANNELS.AI_LIST_MODELS, async (_e, providerId: AIProviderId) => {
+  validatedHandle(IPC_CHANNELS.AI_LIST_MODELS, [providerIds] as const, async (_e, providerId) => {
     try {
       return success(await aiManager.listModels(providerId))
     } catch (e) {
@@ -247,11 +258,11 @@ export function registerIpcHandlers(getMainWindow: () => BrowserWindow | null): 
     }
   })
 
-  ipcMain.handle(IPC_CHANNELS.LOG_WRITE, (_e, entry) => {
+  validatedHandle(IPC_CHANNELS.LOG_WRITE, [logEntry] as const, (_e, entry) => {
     logger.write(entry)
   })
 
-  ipcMain.handle(IPC_CHANNELS.LOG_GET_RECENT, (_e, limit?: number) => {
+  validatedHandle(IPC_CHANNELS.LOG_GET_RECENT, [schema.optional(schema.number({ integer: true, min: 1, max: 1_000 }))] as const, (_e, limit) => {
     return success(logger.getRecent(limit))
   })
 

@@ -103,6 +103,9 @@ export class OAuth2Service {
       if (!input.code) throw new Error('Authorization code is required')
       params.set('code', input.code)
       if (input.redirectUri) params.set('redirect_uri', input.redirectUri)
+    } else if (grantType === 'refresh_token') {
+      if (!input.refreshToken) throw new Error('Refresh token is required')
+      params.set('refresh_token', input.refreshToken)
     } else if (grantType === 'password') {
       if (!input.username) throw new Error('Username is required')
       params.set('username', input.username)

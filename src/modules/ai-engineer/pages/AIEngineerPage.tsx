@@ -20,7 +20,7 @@ export function AIEngineerPage() {
   const {
     config,
     providerOnline,
-    dashboard,
+    findings,
     analyses,
     suites,
     runs,
@@ -33,6 +33,7 @@ export function AIEngineerPage() {
     analyzeOpenApi,
     generateTests,
     runSuite,
+    stopRun,
     selectedAnalysisId,
     selectedSuiteId
   } = useAiEngineerStore()
@@ -108,7 +109,7 @@ export function AIEngineerPage() {
       const run = await runSuite(selectedSuite, selectedCollection, approvedMutations, envVariables)
       if (run)
         toast.success(
-          `Run complete — ${run.passed} passed, ${run.failed} failed, ${run.errors} errors, ${run.skipped} skipped`
+          `${run.status === 'cancelled' ? 'Run stopped' : 'Run complete'} — ${run.passed} passed, ${run.failed} failed, ${run.errors} errors, ${run.skipped} skipped`
         )
       else toast.error('Test run failed')
     },
@@ -122,8 +123,10 @@ export function AIEngineerPage() {
     else toast.error('OpenAPI import failed')
   }
 
-  const findingsHigh = dashboard?.findings.high ?? 0
-  const findingsMedium = dashboard?.findings.medium ?? 0
+  const runIds = new Set(analysisRuns.map((r) => r.id))
+  const ownFindings = findings.filter((f) => f.testRunId && runIds.has(f.testRunId))
+  const findingsHigh = ownFindings.filter((f) => f.severity === 'high' || f.severity === 'critical').length
+  const findingsMedium = ownFindings.filter((f) => f.severity === 'medium').length
 
   return (
     <ModulePage>
@@ -161,7 +164,7 @@ export function AIEngineerPage() {
             <input
               ref={fileInputRef}
               type="file"
-              accept=".json,application/json"
+              accept=".json,.yaml,.yml,application/json"
               className="hidden"
               onChange={(e) => {
                 const f = e.target.files?.[0]
@@ -300,8 +303,15 @@ export function AIEngineerPage() {
                 </p>
               )}
               {progress && (
-                <p className="text-xs text-primary">
-                  {progress.label} ({progress.current}/{progress.total})
+                <p className="flex items-center gap-2 text-xs text-primary">
+                  <span className="min-w-0 truncate">
+                    {progress.label} ({progress.current}/{progress.total})
+                  </span>
+                  {progress.stoppable && (
+                    <Button size="sm" variant="outline" onClick={stopRun}>
+                      Stop
+                    </Button>
+                  )}
                 </p>
               )}
               {selectedAnalysis?.aiSummary && (

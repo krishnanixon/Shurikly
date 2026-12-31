@@ -4,6 +4,10 @@ All notable product changes and behavior changes are recorded here.
 
 ## Unreleased
 
+- Fixed: the import button in the sidebar opens the full import window, so cURL, YAML, HAR, Insomnia
+  and Bruno work from there too.
+- Added: stop a running AI Engineer test suite, and import OpenAPI files in YAML there.
+- Added: refresh an OAuth 2.0 access token with one click when the server issued a refresh token.
 - Fixed: the description of a scanned collection no longer contains the full path of your folder.
 - Fixed: dates and numbers in hand-edited collection files (`2024-01-01`, `1.10`) are kept exactly
   as written.

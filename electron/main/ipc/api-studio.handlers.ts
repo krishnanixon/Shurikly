@@ -129,27 +129,6 @@ export function registerApiStudioHandlers(getMainWindow: () => BrowserWindow | n
     }
   }, 'ApiStudioIPC')
 
-  ipcMain.handle(IPC_CHANNELS.API_STUDIO_PICK_IMPORT_COLLECTION, async () => {
-    try {
-      const win = getMainWindow()
-      if (!win) return failure('No active window')
-
-      const result = await dialog.showOpenDialog(win, {
-        title: 'Import Postman Collection',
-        filters: [{ name: 'Postman Collection', extensions: ['json'] }],
-        properties: ['openFile']
-      })
-
-      // Not an error: the user closed the dialog. The renderer ignores this result.
-      if (result.canceled || !result.filePaths[0]) return { success: false, error: 'Import cancelled' }
-
-      const content = await fs.readFile(result.filePaths[0], 'utf-8')
-      return success(content)
-    } catch (e) {
-      return failure(e instanceof Error ? e.message : 'Failed to import collection')
-    }
-  })
-
   ipcMain.handle(IPC_CHANNELS.API_STUDIO_PICK_IMPORT_FOLDER, async () => {
     try {
       const win = getMainWindow()

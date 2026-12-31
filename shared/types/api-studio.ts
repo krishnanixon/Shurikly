@@ -490,7 +490,8 @@ export interface OAuth2TokenInput {
   tokenUrl: string
   clientId: string
   clientSecret?: string
-  grantType?: OAuth2GrantType
+  grantType?: OAuth2GrantType | 'refresh_token'
+  refreshToken?: string
   code?: string
   redirectUri?: string
   username?: string

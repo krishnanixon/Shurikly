@@ -21,7 +21,7 @@ describe('Get token button', () => {
     oauth2ClientSecret: '{{secret}}'
   }
 
-  async function clickGetToken(variables: { key: string; value: string }[]) {
+  async function clickGetToken(variables: { key: string; value: string }[], shown: RequestAuth = auth, label = /new access token/i) {
     const ok = <T,>(data?: T) => ({ success: true as const, data })
     ;(window as unknown as { electronAPI: unknown }).electronAPI = {
       workspace: { load: async () => ok({ payload: null, source: 'none', restored: false, encrypted: true }), save: async () => ok({}), saveSync: () => ok({}) },
@@ -35,8 +35,8 @@ describe('Get token button', () => {
     useApiStudioStore.getState().setActiveEnvironment(env.id)
     const container = document.body.appendChild(document.createElement('div'))
     root = createRoot(container)
-    await act(async () => root.render(createElement(AuthTab, { auth, onChange })))
-    const button = [...container.querySelectorAll('button')].find((b) => /token/i.test(b.textContent ?? ''))!
+    await act(async () => root.render(createElement(AuthTab, { auth: shown, onChange })))
+    const button = [...container.querySelectorAll('button')].find((b) => label.test(b.textContent ?? ''))!
     await act(async () => button.click())
   }
 
@@ -50,6 +50,13 @@ describe('Get token button', () => {
     await clickGetToken([{ key: 'authUrl', value: 'https://auth.test' }, { key: 'secret', value: 's3' }])
     expect(exchangeToken.mock.calls[0][0]).toMatchObject({ tokenUrl: 'https://auth.test/token', clientSecret: 's3' })
     expect(onChange).toHaveBeenCalledWith({ ...auth, oauth2AccessToken: 'abc', oauth2RefreshToken: undefined })
+  })
+
+  it('refreshes with the saved refresh token, and keeps it when the server sends no new one', async () => {
+    const signedIn = { ...auth, oauth2AccessToken: 'old', oauth2RefreshToken: 'keep' }
+    await clickGetToken([{ key: 'authUrl', value: 'https://auth.test' }, { key: 'secret', value: 's3' }], signedIn, /refresh token/i)
+    expect(exchangeToken.mock.calls[0][0]).toMatchObject({ grantType: 'refresh_token', refreshToken: 'keep' })
+    expect(onChange).toHaveBeenCalledWith({ ...signedIn, oauth2AccessToken: 'abc' })
   })
 
   it('names a variable that is not defined and sends nothing', async () => {

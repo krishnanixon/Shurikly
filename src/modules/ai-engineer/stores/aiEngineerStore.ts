@@ -10,21 +10,9 @@ import type {
 import { runAiTestSuite } from '../services/aiTestRunner'
 import type { ApiCollection } from '@shared/types/api-studio'
 
-interface DashboardStats {
-  endpointCount: number
-  analysisCount: number
-  suiteCount: number
-  runCount: number
-  testsExecuted: number
-  passRate: number
-  findings: { high: number; medium: number; low: number }
-  recentFindings: AiFinding[]
-}
-
 interface AiEngineerState {
   config: AiEngineerConfig | null
   providerOnline: boolean | null
-  dashboard: DashboardStats | null
   analyses: ApiAnalysisRecord[]
   suites: AiTestSuite[]
   runs: AiTestRun[]
@@ -33,15 +21,19 @@ interface AiEngineerState {
   selectedSuiteId: string | null
   activeRun: AiTestRun | null
   busy: boolean
-  progress: { current: number; total: number; label: string } | null
+  progress: { current: number; total: number; label: string; stoppable?: boolean } | null
   loadAll: () => Promise<void>
   updateConfig: (patch: Partial<AiEngineerConfig>) => Promise<void>
   analyzeCollection: (collection: ApiCollection) => Promise<ApiAnalysisRecord | null>
   analyzeOpenApi: (json: string, name?: string) => Promise<ApiAnalysisRecord | null>
   generateTests: (analysisId: string) => Promise<AiTestSuite | null>
   runSuite: (suite: AiTestSuite, collection: ApiCollection | null, approvedMutations: boolean, variables?: Record<string, string>) => Promise<AiTestRun | null>
+  /** Ends the run after the test that is being sent. */
+  stopRun: () => void
   analyzeFailure: (run: AiTestRun, testId: string) => Promise<AiFailureAnalysis | null>
 }
+
+let stopRequested = false
 
 /** Each explanation can be an AI call, so a suite that fails throughout doesn't start dozens. */
 const MAX_FAILURE_ANALYSES = 10
@@ -49,7 +41,6 @@ const MAX_FAILURE_ANALYSES = 10
 export const useAiEngineerStore = create<AiEngineerState>((set, get) => ({
   config: null,
   providerOnline: null,
-  dashboard: null,
   analyses: [],
   suites: [],
   runs: [],
@@ -61,10 +52,9 @@ export const useAiEngineerStore = create<AiEngineerState>((set, get) => ({
   progress: null,
 
   async loadAll() {
-    const [configRes, statusRes, dashRes, analysesRes, suitesRes, runsRes, findingsRes] = await Promise.all([
+    const [configRes, statusRes, analysesRes, suitesRes, runsRes, findingsRes] = await Promise.all([
       window.electronAPI.aiEngineer.getConfig(),
       window.electronAPI.aiEngineer.status(),
-      window.electronAPI.aiEngineer.dashboard(),
       window.electronAPI.aiEngineer.listAnalyses(),
       window.electronAPI.aiEngineer.listSuites(),
       window.electronAPI.aiEngineer.listRuns(),
@@ -73,7 +63,6 @@ export const useAiEngineerStore = create<AiEngineerState>((set, get) => ({
     set({
       config: configRes.success && configRes.data ? configRes.data : null,
       providerOnline: statusRes.success && statusRes.data ? statusRes.data.providerOnline : false,
-      dashboard: dashRes.success && dashRes.data ? dashRes.data : null,
       analyses: analysesRes.success && analysesRes.data ? analysesRes.data : [],
       suites: suitesRes.success && suitesRes.data ? suitesRes.data : [],
       runs: runsRes.success && runsRes.data ? runsRes.data : [],
@@ -131,7 +120,8 @@ export const useAiEngineerStore = create<AiEngineerState>((set, get) => ({
   async runSuite(suite, collection, approvedMutations, variables) {
     const config = get().config
     if (!config) return null
-    set({ busy: true, progress: { current: 0, total: suite.tests.length, label: 'Running tests…' } })
+    stopRequested = false
+    set({ busy: true, progress: { current: 0, total: suite.tests.length, label: 'Running tests…', stoppable: true } })
     const run = await runAiTestSuite({
       suiteId: suite.id,
       analysisId: suite.analysisId,
@@ -140,9 +130,10 @@ export const useAiEngineerStore = create<AiEngineerState>((set, get) => ({
       config,
       variables,
       approvedMutations,
+      shouldAbort: () => stopRequested,
       collection,
       onProgress: (p) =>
-        set({ progress: { current: p.current, total: p.total, label: `Running: ${p.testName}` } })
+        set({ progress: { current: p.current, total: p.total, label: `Running: ${p.testName}`, stoppable: true } })
     })
     const saved = await window.electronAPI.aiEngineer.saveRun(run)
     set({ busy: false, progress: null, activeRun: saved.success && saved.data ? saved.data : run })
@@ -150,6 +141,7 @@ export const useAiEngineerStore = create<AiEngineerState>((set, get) => ({
 
     if (saved.success && saved.data) {
       for (const result of saved.data.results.filter((r) => r.status === 'failed' || r.status === 'error').slice(0, MAX_FAILURE_ANALYSES)) {
+        if (stopRequested) break
         const test = suite.tests.find((t) => t.id === result.testId)
         if (test) await get().analyzeFailure(saved.data!, result.testId)
       }
@@ -158,6 +150,10 @@ export const useAiEngineerStore = create<AiEngineerState>((set, get) => ({
     }
 
     return saved.success && saved.data ? saved.data : run
+  },
+
+  stopRun() {
+    stopRequested = true
   },
 
   async analyzeFailure(run, testId) {
