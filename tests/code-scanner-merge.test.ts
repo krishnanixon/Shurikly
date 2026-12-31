@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ProjectAnalyzer } from '../shared/lib/code-scanner/analyzer'
 import { buildCollectionFromEndpoints } from '../shared/lib/code-scanner/spec-to-collection'
-import { applyMerge, defaultMergeSelection, planMerge } from '../shared/lib/code-scanner/merge-collection'
+import { applyMerge, planMerge, type MergePlan } from '../shared/lib/code-scanner/merge-collection'
 import { requestStructure } from '../shared/lib/code-scanner/fingerprint'
 import { scanToOpenApi } from '../shared/lib/code-scanner/to-openapi'
 import { parseOpenApiDocument } from '../shared/lib/ai-engineer/openapi-import'
@@ -40,6 +40,9 @@ const V2 = {
 
 const find = (collection: ApiCollection, method: string, suffix: string): ApiRequest | undefined =>
   collection.requests.find((r) => r.method === method && r.url.endsWith(suffix))
+
+const addedAndUpdated = (plan: MergePlan) =>
+  new Set(plan.items.filter((i) => i.status === 'added' || i.status === 'updated').map((i) => i.key))
 
 describe('fingerprints', () => {
   it('ignore values a person types, but not structure', () => {
@@ -91,14 +94,14 @@ describe('re-scan merge', () => {
     ])
     expect(plan.unchanged).toBe(1) // GET /products: values filled in, code unchanged
     expect(plan.untracked).toBe(1)
-    expect([...defaultMergeSelection(plan)].length).toBe(3) // added ×2 + updated; never removals
+    expect([...addedAndUpdated(plan)].length).toBe(3) // added ×2 + updated; never removals
   })
 
   it('updates structure but keeps values, name, tests and hand-made requests', () => {
     const existing = usedCollection()
     const generated = build(V2)
     const plan = planMerge(existing, generated)
-    const { collection, counts } = applyMerge(existing, generated, plan, defaultMergeSelection(plan))
+    const { collection, counts } = applyMerge(existing, generated, plan, addedAndUpdated(plan))
     expect(counts).toEqual({ added: 2, updated: 1, conflict: 0, removed: 0 })
 
     const create = find(collection, 'POST', '/products')!

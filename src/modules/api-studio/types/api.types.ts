@@ -30,7 +30,7 @@ export type {
   ResolvedHttpRequest
 } from '@shared/types/api-studio'
 
-export { isSignedAuthType, SIGNED_AUTH_TYPES } from '@shared/types/api-studio'
+export { isSignedAuthType } from '@shared/types/api-studio'
 
 export const HTTP_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'] as const
 

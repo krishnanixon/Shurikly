@@ -14,15 +14,7 @@ import { openSourceInEditor } from '../code-scanner/open-in-editor'
 import { readSourceSnippets, type SourceSnippet } from '../code-scanner/source-snippets'
 import { logger } from '../infra/logger.service'
 import { ipcSchemas, schema, validatedHandle } from './runtime-schema'
-
-function success<T>(data?: T): IpcResult<T> {
-  return { success: true, data }
-}
-
-function failure<T>(error: string): IpcResult<T> {
-  logger.error(error, 'CodeScannerIPC')
-  return { success: false, error }
-}
+import { failure, success } from './result'
 
 export function registerCodeScannerHandlers(getMainWindow: () => BrowserWindow | null): void {
   ipcMain.handle(IPC_CHANNELS.CODE_SCANNER_PICK_FOLDER, async (): Promise<IpcResult<string | null>> => {

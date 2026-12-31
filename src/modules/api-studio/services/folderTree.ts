@@ -46,20 +46,6 @@ export function getFolderAncestors(folders: ApiFolder[], folderId: string | null
   return chain
 }
 
-/** Breadcrumb path names from root → folder (inclusive). */
-export function getFolderPath(folders: ApiFolder[], folderId: string): string[] {
-  const byId = new Map(folders.map((f) => [f.id, f]))
-  const parts: string[] = []
-  let current: ApiFolder | undefined = byId.get(folderId)
-  const seen = new Set<string>()
-  while (current && !seen.has(current.id)) {
-    seen.add(current.id)
-    parts.unshift(current.name)
-    current = current.parentId ? byId.get(current.parentId) : undefined
-  }
-  return parts
-}
-
 /** Flat list of folders with depth for indented pickers. */
 export function flattenFolderTree(
   folders: ApiFolder[],

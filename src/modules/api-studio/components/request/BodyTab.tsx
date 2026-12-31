@@ -8,7 +8,7 @@ import { FormDataTable } from './FormDataTable'
 import { RequestCodeEditor } from '../RequestCodeEditor'
 import { useRef, useState } from 'react'
 import { Paperclip, X } from 'lucide-react'
-import { formatXml } from '../../services/formatXml'
+import { formatXml } from '@shared/lib/format-xml'
 import { urlEncodedRows, withUrlEncodedRows } from '../../services/requestBuilder'
 import type { RequestBody, RequestBodyType } from '../../types/api.types'
 

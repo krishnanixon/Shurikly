@@ -1,10 +1,4 @@
-import type {
-  AIProviderConfig,
-  AIProviderConfigPatch,
-  AIProviderId,
-  AIRequestType,
-  CloudProviderId
-} from '../types/ai'
+import type { AIProviderConfig, AIProviderId, AIRequestType, CloudProviderId } from '../types/ai'
 import {
   DEFAULT_AI_MODEL,
   DEFAULT_ANTHROPIC_MODEL,
@@ -77,16 +71,4 @@ export function resolveProviderModel(
 
 export function fallbackProviderId(primary: AIProviderId, cloud: CloudProviderId): AIProviderId {
   return primary === 'ollama' ? cloud : 'ollama'
-}
-
-export function cloudModelConfigPatch(
-  providerId: CloudProviderId,
-  model: string
-): AIProviderConfigPatch {
-  if (providerId === 'openai') return { openai: { model } }
-  if (providerId === 'anthropic') return { anthropic: { model } }
-  if (providerId === 'gemini') return { gemini: { model } }
-  if (providerId === 'deepseek') return { deepseek: { model } }
-  if (providerId === 'claude-code') return { claudeCode: { model } }
-  return { openrouter: { model } }
 }

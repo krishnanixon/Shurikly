@@ -8,16 +8,7 @@ import { MAX_COLLECTION_FILES } from '@shared/lib/collection-files/node'
 import { collectionFoldersService } from '../infra/collection-folders.service'
 import { logger } from '../infra/logger.service'
 import { ipcSchemas, schema, validatedHandle } from './runtime-schema'
-
-function success<T>(data?: T): IpcResult<T> {
-  return { success: true, data }
-}
-
-function failure<T>(error: unknown, fallback: string): IpcResult<T> {
-  const message = error instanceof Error ? error.message : fallback
-  logger.error(message, 'CollectionFolderIPC')
-  return { success: false, error: message }
-}
+import { failure, success } from './result'
 
 const filesSchema = schema.record(ipcSchemas.text, { maxKeys: MAX_COLLECTION_FILES })
 const pathListSchema = schema.optional(schema.array(ipcSchemas.path, { max: MAX_COLLECTION_FILES }))

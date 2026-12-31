@@ -24,10 +24,6 @@ export interface BrunoSourceFile {
   content: string
 }
 
-export function isBrunoCollection(files: BrunoSourceFile[]): boolean {
-  return files.some((f) => f.path === 'bruno.json')
-}
-
 // ---------------------------------------------------------------- scripts
 
 const NOT_MEMBER = '(?<![.\\w$])'

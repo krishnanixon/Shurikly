@@ -136,10 +136,6 @@ export class PythonModelIndex {
     return [...entry.cls.bases.flatMap((base) => this.lineage(base, seen)), entry]
   }
 
-  pydanticFieldNames(name: string): string[] {
-    return this.lineage(unwrapOptional(name)).flatMap((e) => annotatedFields(e.cls).map((f) => f.name))
-  }
-
   pydanticExample(name: string, depth = 0): Record<string, unknown> {
     const out: Record<string, unknown> = {}
     for (const entry of this.lineage(unwrapOptional(name))) {

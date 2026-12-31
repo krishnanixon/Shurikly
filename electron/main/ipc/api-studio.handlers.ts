@@ -27,15 +27,7 @@ import { apiStudioAIService } from '../api-studio/api-studio-ai.service'
 import { logger } from '../infra/logger.service'
 import { activityRepository } from '../repositories/activity.repository'
 import { ipcSchemas, schema, validatedHandle } from './runtime-schema'
-
-function success<T>(data?: T): IpcResult<T> {
-  return { success: true, data }
-}
-
-function failure<T>(error: string): IpcResult<T> {
-  logger.error(error, 'ApiStudioIPC')
-  return { success: false, error }
-}
+import { failure, success } from './result'
 
 /** Prints HTML to an A4 PDF in a hidden window with scripts and navigation switched off. */
 async function renderHtmlToPdf(html: string): Promise<Buffer> {

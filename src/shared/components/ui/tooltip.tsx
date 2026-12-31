@@ -1,5 +1,4 @@
 import * as TooltipPrimitive from '@radix-ui/react-tooltip'
-import { Info } from 'lucide-react'
 import { cn } from '@/shared/lib/utils'
 
 export const TooltipProvider = TooltipPrimitive.Provider
@@ -26,40 +25,5 @@ export function TooltipContent({
         <TooltipPrimitive.Arrow className="fill-popover" />
       </TooltipPrimitive.Content>
     </TooltipPrimitive.Portal>
-  )
-}
-
-/**
- * A small "?"/info affordance that reveals contextual help on hover or focus.
- * Self-contained (bundles its own provider) so it can be dropped next to any
- * form label without wiring a provider at the app root.
- */
-export function InfoHint({
-  text,
-  label = 'More information',
-  className
-}: {
-  text: React.ReactNode
-  label?: string
-  className?: string
-}) {
-  return (
-    <TooltipProvider delayDuration={150} skipDelayDuration={300}>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <button
-            type="button"
-            aria-label={label}
-            className={cn(
-              'inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full text-muted-foreground/60 transition-colors hover:text-foreground focus-visible:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30',
-              className
-            )}
-          >
-            <Info className="h-3.5 w-3.5" />
-          </button>
-        </TooltipTrigger>
-        <TooltipContent>{text}</TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
   )
 }

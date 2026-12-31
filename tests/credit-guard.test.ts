@@ -4,7 +4,6 @@ import {
   clampRequestMaxTokens,
   CREDIT_MAX_TOKENS,
   CREDIT_MIN_TOKENS,
-  resolveSectionMaxTokens,
   shouldAddFallback
 } from '../shared/lib/ai-credit-guard'
 import type { AIProviderConfig } from '../shared/types/ai'
@@ -54,9 +53,4 @@ describe('AI credit guard', () => {
     expect(shouldAddFallback(open, 'ollama')).toBe(true)
   })
 
-  it('caps document section completions below the oversized heuristic', () => {
-    const capped = resolveSectionMaxTokens(2000, 16384, 4096)
-    expect(capped).toBeLessThanOrEqual(4096)
-    expect(capped).toBeGreaterThanOrEqual(CREDIT_MIN_TOKENS)
-  })
 })

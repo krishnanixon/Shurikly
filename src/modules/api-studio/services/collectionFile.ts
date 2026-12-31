@@ -74,10 +74,6 @@ export function collectionExportFileName(name: string, format: CollectionExportF
   return `${slugify(name)}.${FORMAT_META[format].extension}`
 }
 
-export function collectionExportMime(format: CollectionExportFormat): string {
-  return FORMAT_META[format].mime
-}
-
 export async function saveCollectionExportFile(
   defaultName: string,
   content: string | Uint8Array,
@@ -119,17 +115,3 @@ export async function saveCollectionExportFile(
   downloadBlob(binary ? new Uint8Array(content) : content, defaultName, meta.mime)
   return true
 }
-
-/** @deprecated Prefer collectionExportFileName(name, 'postman') */
-export function collectionExportFileNameLegacy(name: string): string {
-  return collectionExportFileName(name, 'postman')
-}
-
-export async function saveCollectionJsonFile(defaultName: string, content: string): Promise<boolean> {
-  return saveCollectionExportFile(defaultName, content, 'postman')
-}
-
-export const POSTMAN_COLLECTION_FILTER = {
-  name: 'Postman Collection',
-  extensions: ['json']
-} as const

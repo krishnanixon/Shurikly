@@ -23,9 +23,8 @@ import type {
 } from '../types/api.types'
 import { createEmptyKeyValue, createEmptyRequest, syncPathParams } from '../services/requestBuilder'
 import { cancelRequest as cancelHttpRequest, executeResolved, finishExecution, prepareRequest } from '../services/apiClient'
-import { applyVariableChanges, createEmptyEnvironment, enabledVariableMap, variablesForCollectionExport } from '../services/environment'
+import { applyVariableChanges, createEmptyEnvironment, enabledVariableMap } from '../services/environment'
 import { validateCurl } from '../services/curlParser'
-import { exportToPostmanCollection } from '../services/postman'
 import { collectCollectionRequests, collectFolderRequests, runRequestList, runTestScript } from '../services/collectionRunner'
 import { getDescendantFolderIds, isFolderDescendant } from '../services/folderTree'
 import { fitsInWorkspace } from '../services/collectionFiles'
@@ -159,7 +158,6 @@ interface ApiStudioState {
   switchChildRequestsToInherit: (collectionId: string, folderId: string | null) => void
   setCollectionSearch: (query: string) => void
   reorderCollections: (fromId: string, toId: string) => void
-  reorderFolders: (collectionId: string, fromId: string, toId: string) => void
   /** Move a folder under another folder (or to collection root when `toParentId` is null). */
   moveFolder: (input: {
     collectionId: string
@@ -173,7 +171,6 @@ interface ApiStudioState {
   deleteRequest: (collectionId: string, requestId: string) => void
   duplicateRequest: (collectionId: string, requestId: string) => void
   renameRequest: (collectionId: string, requestId: string, name: string) => void
-  moveRequestToFolder: (collectionId: string, requestId: string, folderId: string | null) => void
   /**
    * Drag-and-drop move: relocates a request within/between collections and
    * folders, optionally inserting it immediately before `beforeRequestId`.
@@ -251,7 +248,6 @@ interface ApiStudioState {
   unlinkCollectionFolder: (collectionId: string) => void
   /** Add or replace a collection read from its folder, with that folder's environments. */
   applyCollectionFolder: (collection: ApiCollection, environments: ApiEnvironment[]) => void
-  exportCollection: (collectionId: string) => string
   importCurlAsTab: (curl: string) => boolean
   /**
    * Postman-style paste: replaces the tab's method, URL, params, headers, body and auth with
@@ -669,26 +665,6 @@ export const useApiStudioStore = create<ApiStudioState>()(
         })
       },
 
-      reorderFolders: (collectionId, fromId, toId) => {
-        if (fromId === toId) return
-        set((state) => ({
-          collections: state.collections.map((c) => {
-            if (c.id !== collectionId) return c
-            const fromIndex = c.folders.findIndex((f) => f.id === fromId)
-            const toIndex = c.folders.findIndex((f) => f.id === toId)
-            if (fromIndex === -1 || toIndex === -1) return c
-            // Keep siblings under the same parent when reordering
-            const from = c.folders[fromIndex]
-            const to = c.folders[toIndex]
-            if ((from.parentId ?? null) !== (to.parentId ?? null)) return c
-            const folders = [...c.folders]
-            const [moved] = folders.splice(fromIndex, 1)
-            folders.splice(toIndex, 0, moved)
-            return { ...c, folders, updatedAt: new Date().toISOString() }
-          })
-        }))
-      },
-
       moveFolder: ({ collectionId, folderId, toParentId, beforeFolderId = null }) => {
         if (folderId === toParentId) return
         set((state) => ({
@@ -763,16 +739,6 @@ export const useApiStudioStore = create<ApiStudioState>()(
             t.collectionId === collectionId && t.request.id === requestId
               ? { ...t, request: { ...t.request, name } }
               : t
-          )
-        }))
-      },
-
-      moveRequestToFolder: (collectionId, requestId, folderId) => {
-        set((state) => ({
-          collections: state.collections.map((c) =>
-            c.id === collectionId
-              ? { ...c, requests: c.requests.map((r) => (r.id === requestId ? { ...r, folderId } : r)) }
-              : c
           )
         }))
       },
@@ -1307,13 +1273,6 @@ export const useApiStudioStore = create<ApiStudioState>()(
             )
           }
         })
-      },
-
-      exportCollection: (collectionId) => {
-        const collection = get().collections.find((c) => c.id === collectionId)
-        if (!collection) return ''
-        const { environments, activeEnvironmentId } = get()
-        return exportToPostmanCollection(collection, variablesForCollectionExport(collection.id, environments, activeEnvironmentId, true))
       },
 
       importCurlAsTab: (curl) => {

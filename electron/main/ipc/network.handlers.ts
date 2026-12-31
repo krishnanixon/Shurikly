@@ -15,16 +15,7 @@ import { networkSettingsService } from '../network/network-settings.service'
 import { cookieJar, resolveProxyFor } from '../network/network-agents'
 import { webSocketService } from '../api-studio/websocket.service'
 import { ipcSchemas, schema, validatedHandle, type RuntimeSchema } from './runtime-schema'
-
-function success<T>(data?: T): IpcResult<T> {
-  return { success: true, data }
-}
-
-function failure<T>(error: unknown, fallback: string): IpcResult<T> {
-  const message = error instanceof Error ? error.message : fallback
-  logger.error(message, 'NetworkIPC')
-  return { success: false, error: message }
-}
+import { failure, success } from './result'
 
 const shortString = schema.string({ max: 4_096 })
 const pathString = schema.string({ max: 32_768 })

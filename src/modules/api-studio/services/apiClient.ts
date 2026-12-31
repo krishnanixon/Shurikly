@@ -56,15 +56,6 @@ export async function executeResolved(resolved: ResolvedHttpRequest): Promise<Ap
   return response.data
 }
 
-export async function sendRequest(
-  request: ApiRequest,
-  options?: { timeoutMs?: number; variables?: Record<string, string>; collection?: ApiCollection | null }
-): Promise<{ clientRequestId: string; result: ApiExecutionResult }> {
-  const resolved = prepareRequest(request, options)
-  const result = await executeResolved(resolved)
-  return { clientRequestId: resolved.clientRequestId, result }
-}
-
 export async function cancelRequest(clientRequestId: string): Promise<void> {
   await window.electronAPI.apiStudio.cancelRequest(clientRequestId)
 }

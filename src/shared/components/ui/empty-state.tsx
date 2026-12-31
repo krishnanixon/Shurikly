@@ -1,6 +1,4 @@
-import { Sparkles, ArrowRight } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { Button } from './button'
 
 interface EmptyStateProps {
   icon?: ReactNode
@@ -23,64 +21,6 @@ export function EmptyState({ icon, title, description, action }: EmptyStateProps
       )}
       {action && <div className="mt-6">{action}</div>}
     </div>
-  )
-}
-
-export function EmptyStateIllustrated({
-  variant = 'default',
-  title,
-  description,
-  onAction,
-  action,
-  actionLabel
-}: {
-  variant?: 'projects' | 'chat' | 'documents' | 'default'
-  title?: string
-  description?: string
-  onAction?: () => void
-  action?: ReactNode
-  actionLabel?: string
-}) {
-  const configs = {
-    projects: {
-      title: 'No projects yet',
-      description: 'Create a project to organize documents and conversations.',
-      actionLabel: 'New Project'
-    },
-    chat: {
-      title: 'No conversation selected',
-      description: 'Start a new chat or pick one from the list.',
-      actionLabel: 'New Chat'
-    },
-    documents: {
-      title: 'No documents',
-      description: 'Create or generate a requirement document.',
-      actionLabel: 'New Document'
-    },
-    default: {
-      title: 'Nothing here',
-      description: 'Get started using the actions below.',
-      actionLabel: 'Continue'
-    }
-  }
-
-  const config = configs[variant]
-
-  return (
-    <EmptyState
-      icon={<Sparkles className="h-5 w-5" />}
-      title={title ?? config.title}
-      description={description ?? config.description}
-      action={
-        action ??
-        (onAction && (
-          <Button onClick={onAction}>
-            {actionLabel ?? config.actionLabel}
-            <ArrowRight className="h-4 w-4" />
-          </Button>
-        ))
-      }
-    />
   )
 }
 

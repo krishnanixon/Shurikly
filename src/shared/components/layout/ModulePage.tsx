@@ -26,26 +26,6 @@ export function ModulePage({
   )
 }
 
-/** Secondary strip under PageHeader for tabs, search, and filters. */
-export function ModuleToolbar({
-  children,
-  className
-}: {
-  children: React.ReactNode
-  className?: string
-}) {
-  return (
-    <div
-      className={cn(
-        'page-gutter flex h-10 shrink-0 items-center gap-2 border-b border-border/60 bg-background',
-        className
-      )}
-    >
-      {children}
-    </div>
-  )
-}
-
 /** Compact tab control used inside ModuleToolbar. */
 export function ModuleTab({
   active,

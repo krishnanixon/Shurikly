@@ -1,5 +1,5 @@
 import { v4 as uuidv4 } from 'uuid'
-import type { MockCorsSettings, MockResponse, MockRoute, MockServer } from '../../types/mock-server'
+import type { MockResponse, MockRoute, MockServer } from '../../types/mock-server'
 import { DEFAULT_MOCK_CORS } from '../../types/mock-server'
 
 export const DEFAULT_MOCK_HOST = '127.0.0.1'
@@ -93,8 +93,4 @@ export function selectMockResponse(
       return active?.enabled ? { ok: true, response: active } : { ok: false, reason: 'none-enabled' }
     }
   }
-}
-
-export function mergeCors(base: MockCorsSettings, patch: Partial<MockCorsSettings>): MockCorsSettings {
-  return { ...base, ...patch }
 }

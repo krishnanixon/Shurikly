@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { estimateCostUsd, getModelLabel } from '../shared/lib/ai-models'
 import {
-  cloudModelConfigPatch,
   fallbackProviderId,
   normalizeCloudProvider,
   resolveProviderModel,
@@ -49,7 +48,6 @@ describe('LLM gateway routing', () => {
     expect(resolveProviderModel(cfg, 'ollama')).toBe('llama3.2')
     expect(fallbackProviderId('anthropic', 'anthropic')).toBe('ollama')
     expect(fallbackProviderId('ollama', 'gemini')).toBe('gemini')
-    expect(cloudModelConfigPatch('gemini', 'gemini-2.5-pro')).toEqual({ gemini: { model: 'gemini-2.5-pro' } })
   })
 })
 

@@ -1,14 +1,5 @@
 import { v4 as uuidv4 } from 'uuid'
-import type {
-  ApiCollection,
-  ApiEnvironment,
-  ApiFolder,
-  ApiRequest,
-  HttpMethod,
-  KeyValuePair,
-  RequestAuth,
-  RequestBody
-} from '../../types/api-studio'
+import type { ApiCollection, ApiEnvironment, ApiFolder, ApiRequest, HttpMethod, KeyValuePair, RequestBody } from '../../types/api-studio'
 
 export type ImportFormat = 'shurikly' | 'postman' | 'insomnia' | 'bruno' | 'har' | 'openapi' | 'curl'
 
@@ -62,10 +53,6 @@ export function toMethod(value: unknown): HttpMethod | null {
 
 export function kv(key: string, value = '', enabled = true, description?: string): KeyValuePair {
   return { id: uuidv4(), key, value, enabled, ...(description ? { description } : {}) }
-}
-
-export function newId(): string {
-  return uuidv4()
 }
 
 export function folder(name: string, parentId: string | null, extra: Partial<ApiFolder> = {}): ApiFolder {
@@ -193,10 +180,6 @@ export function urlEncodedBody(pairs: Array<{ key: string; value: string; enable
   // Text lines have no off switch, so switched-off rows are kept beside them.
   if (pairs.some((p) => p.enabled === false)) body.urlEncodedRows = pairs.map((p) => kv(p.key, p.value, p.enabled !== false))
   return body
-}
-
-export function noAuth(): RequestAuth {
-  return { type: 'none' }
 }
 
 /** Adds a skipped/warning note once, keeping the summary readable on big imports. */

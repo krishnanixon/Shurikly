@@ -27,8 +27,6 @@ interface AIState {
   setConfig: (patch: AIProviderConfigPatch) => Promise<void>
   setMode: (mode: AIProviderConfig['mode']) => Promise<void>
   selectCloudProvider: (providerId: CloudProviderId) => Promise<void>
-  selectOpenAIModel: (model: string) => Promise<void>
-  selectOllamaModel: (model: string) => Promise<void>
   testConnection: (providerId: AIProviderId) => Promise<AITestConnectionResult | null>
   listModels: (providerId: AIProviderId) => Promise<AIModelOption[]>
 
@@ -93,14 +91,6 @@ export const useAIStore = create<AIState>((set, get) => ({
 
   selectCloudProvider: async (providerId) => {
     await get().setConfig({ cloudProvider: providerId })
-  },
-
-  selectOpenAIModel: async (model) => {
-    await get().setConfig({ mode: 'openai', openai: { model } })
-  },
-
-  selectOllamaModel: async (model) => {
-    await get().setConfig({ mode: 'ollama', ollama: { model } })
   },
 
   testConnection: async (providerId) => {
