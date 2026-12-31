@@ -61,7 +61,7 @@ app shell (`src/shared/components/layout/AppShell.tsx`).
    (`ipc/runtime-schema.ts`) and calls `api-studio/http-client.service.ts`.
 6. The HTTP client applies auth (`request-auth.ts`, `oauth2.service.ts`), the proxy, TLS and
    cookie jar (`network/`), runs pre-request scripts in a QuickJS sandbox
-   (`script-sandbox.ts`), sends the request and runs tests (`test-runner.service.ts`).
+   (`script-sandbox.ts`), sends the request and runs tests (`script-runner.service.ts`).
 7. The result comes back over the same IPC call and is rendered by
    `src/modules/api-studio/components/response/`.
 
@@ -76,10 +76,10 @@ preload bridge.
 | Folder                   | What it does                                                                                                                                          |
 | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `api-studio/`            | HTTP and WebSocket client, auth schemes, OAuth 2.0, script sandbox, test runner, Bruno import, request AI helpers                                     |
-| `ai/`                    | AI provider adapters (`providers/`), routing and fallback (`router/`), budgets (`credit-guard.ts`), prompt cache, usage metrics, the in-app assistant |
+| `ai/`                    | AI provider adapters (`providers/`), routing and fallback (`router/`), budgets (`credit-guard.ts`), usage metrics, the in-app assistant |
 | `ai-engineer/`           | Collection/OpenAPI analysis, test generation, failure analysis                                                                                        |
 | `code-scanner/`          | Folder walking, IPC glue and AI enrichment for the Code Scanner (the extractors themselves are in `shared/lib/code-scanner/`)                         |
-| `mock-server/`           | Runs local Express mock servers and picks free ports                                                                                                  |
+| `mock-server/`           | Runs local mock servers (Node `http`) and picks free ports                                                                                            |
 | `mcp/`                   | Local MCP server (HTTP + stdio bridge) so Claude, Cursor and other agents can use the workspace                                                       |
 | `network/`               | Proxy and TLS agents, persistent cookie jar                                                                                                           |
 | `infra/`                 | Logger, JSON store, workspace store, API key storage (`safeStorage`), updater, bug reports, collection-folder sync                                    |
@@ -111,7 +111,7 @@ preload bridge.
 | `settings/`                 | Settings schemas and defaults                                                        |
 | `mcp/`                      | MCP tool definitions shared by the server and the UI                                 |
 | `lib/code-scanner/`         | Route extractors and the scan pipeline (see [CODE_SCANNER.md](CODE_SCANNER.md))      |
-| `lib/importers/`            | Postman, Insomnia, HAR, OpenAPI and cURL importers                                   |
+| `lib/importers/`            | Insomnia, Bruno, HAR and OpenAPI importers (Postman and cURL are in `src/modules/api-studio/services/`) |
 | `lib/collection-files/`     | Git-friendly YAML collection format (see [COLLECTION_FILES.md](COLLECTION_FILES.md)) |
 | `lib/mock-server/`          | Route matching, response selection, validation                                       |
 | `lib/ai-engineer/`          | Baseline test generation and spec building                                           |
