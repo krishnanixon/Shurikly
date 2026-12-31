@@ -1,5 +1,4 @@
 import type { AIModelOption } from '@shared/types'
-import { logger } from '../../infra/logger.service'
 import { recordUsage } from '../../infra/usage-tracker.service'
 import { aiConfigService } from '../config/ai-config.service'
 import type { AIChatMessage, AIChatResult, AIGenerateOptions, AIProvider, ProviderHealth } from '../types'

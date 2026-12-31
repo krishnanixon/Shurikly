@@ -4,6 +4,11 @@ All notable product changes and behavior changes are recorded here.
 
 ## Unreleased
 
+- Fixed: the Code Scanner no longer says it cannot read Axios, React, Vue and Angular projects,
+  whose API calls it does scan.
+- Changed: building from source needs Node.js 22.12 or newer.
+- Changed: updated to Electron 45, which needs macOS 13 or newer, and refreshed all other
+  dependencies to clear known vulnerabilities.
 - Fixed: the import button in the sidebar opens the full import window, so cURL, YAML, HAR, Insomnia
   and Bruno work from there too.
 - Added: stop a running AI Engineer test suite, and import OpenAPI files in YAML there.

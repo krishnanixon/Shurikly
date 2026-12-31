@@ -8,7 +8,7 @@ Owner ........... Krishna Vishwakarma (https://captainkrishna.vercel.app) — MI
 Version ......... 1.0.0 (public launch 25 October 2026)
 App ID .......... com.shurikly.app
 Repository ...... https://github.com/krishnanixon/Shurikly
-Last updated .... 24 December 2026
+Last updated .... 31 December 2026
 
 This file is the in-depth reference for engineers working on the codebase: what
 the product does, how every feature is built, where the code lives, how data
@@ -176,8 +176,8 @@ Main screens (renderer routes in src/app/App.tsx):
 2.13 AI
   - Generate a request from plain English, explain a response, write tests,
     fix a failing request, document a collection, describe / enhance.
-  - Routing modes: cloud, local (Ollama), hybrid; automatic fallback; prompt
-    cache; usage and cost tracking; budget guard.
+  - Routing modes: cloud, local (Ollama), hybrid; automatic fallback;
+    usage and cost tracking; budget guard.
 
 2.14 AI Engineer
   - Analyse a collection or OpenAPI document, generate baseline tests
@@ -210,7 +210,7 @@ Main screens (renderer routes in src/app/App.tsx):
 3. TECH STACK
 ================================================================================
 
-  Shell ............ Electron 41 (single main window, single-instance lock)
+  Shell ............ Electron 45 (single main window, single-instance lock)
   UI ............... React 19, TypeScript 5.9, TailwindCSS 3, Radix UI,
                      Framer Motion, lucide-react, sonner (toasts),
                      react-resizable-panels, react-markdown
@@ -228,7 +228,7 @@ Main screens (renderer routes in src/app/App.tsx):
   Validation ....... zod 4 (MCP tool schemas), small runtime schema for IPC
   AI ............... openai SDK + provider adapters, @modelcontextprotocol/sdk
   Updates .......... electron-updater
-  Tests ............ Vitest 3 (node environment; happy-dom where needed)
+  Tests ............ Vitest 5 (node environment; happy-dom where needed)
   Lint / format .... ESLint 9 (typescript-eslint), Prettier 3
 
 
@@ -236,7 +236,7 @@ Main screens (renderer routes in src/app/App.tsx):
 4. GETTING THE CODE RUNNING
 ================================================================================
 
-Requirements: Node.js 20+ (.nvmrc pins the CI version), npm 10+, macOS,
+Requirements: Node.js 22.12+ (.nvmrc pins the CI version), npm 10+, macOS,
 Windows or Linux. No environment variables or accounts are needed.
 
   git clone https://github.com/krishnanixon/Shurikly.git
@@ -288,8 +288,9 @@ electron/
                         script-runner.service.ts, api-studio-ai.service.ts,
                         bruno-folder.ts (reads Bruno folders from disk)
     ai/                 providers/ (openai, anthropic, gemini, ollama,
-                        openai-compatible instances, registry), router/,
-                        config/, cache/prompt-cache.ts, metrics/,
+                        claude-code, openai-compatible instances,
+                        registry), router/, config/, metrics/,
+                        env-guard.ts (removes saved values),
                         credit-guard.ts (budget + token reservations)
     ai-engineer/        analysis, test generation, failure analysis,
                         provider adapter, repository (ai-engineer.json)
@@ -303,7 +304,8 @@ electron/
                         collection-folders.service (approved folders, fs,
                         watch), updater.service, usage tracker
     ipc/                handlers.ts (registers everything) plus one file per
-                        domain; runtime-schema.ts (argument validation)
+                        domain; runtime-schema.ts (argument validation),
+                        result.ts, dialogs.ts
     mcp/                mcp-manager, http-server, tool-bridge (forwards to
                         renderer), claude-desktop (config install),
                         stdio-bridge (separate bundle: mcp-stdio.js), config
@@ -364,7 +366,7 @@ shared/                 Used by every process; pure where possible
     schema-example.ts, body-schema.ts, workspace-document.ts, ai-routing.ts,
     ai-models.ts, llm-messages.ts, profile.ts, activity-calendar.ts
 
-tests/                  41 Vitest suites + fixtures/
+tests/                  69 Vitest suites + fixtures/
 docs/                   COLLECTION_FILES.md, AI_ENGINEER.md, MOCK_SERVER.md,
                         screenshots/
 build/                  icons, entitlements.mac.plist, mac-signing.cjs,
@@ -390,7 +392,7 @@ Rule: network, file system and secrets stay in main. Pure logic goes into
 shared/lib so it can be unit-tested without Electron.
 
 IPC contract
-  shared/ipc/channels.ts  IPC_CHANNELS — ~129 channels, namespaced:
+  shared/ipc/channels.ts  IPC_CHANNELS — ~120 channels, namespaced:
       app, onboarding, settings, profile, activity, api-key, ai, usage, log,
       workspace, collection-folder, bug-report, api-studio, network, cookies,
       mock-server, ai-engineer, code-scanner, mcp, updater
@@ -574,7 +576,6 @@ electron/main/api-studio/script-runner.service.ts
     attacker-controlled).
   - runTests IPC returns { results, variables, logs } so test scripts can set
     variables (used by the Code Scanner login token script).
-  - test-runner.service.ts is a deprecated re-export.
 
 Collection runner (src/modules/api-studio/services/collectionRunner.ts):
   sends every request in order with inheritance, runs tests, delay between
@@ -753,17 +754,17 @@ validation, group, merge, diff, enrich, mock-handoff).
 ================================================================================
 
 electron/main/ai/
-  providers/       openai, anthropic, gemini, ollama, openai-compatible
-                   (instances for DeepSeek, OpenRouter, custom), registry
+  providers/       openai, anthropic, gemini, ollama, claude-code (the local
+                   CLI), openai-compatible (instances for DeepSeek and
+                   OpenRouter), registry
   router/router.ts aiRouter — picks providers by mode and request type;
                    ordered fallback list (selected first, then local <->
-                   cloud when fallback is on); caches identical non-chat
-                   prompts
+                   cloud when fallback is on)
   config/          ai-config.service.ts -> <userData>/ai-provider-config.json
-  cache/prompt-cache.ts  TTL + LRU-ish cache; streaming chat never cached
+  env-guard.ts     removes saved environment values from every prompt
   metrics/         latency / usage metrics
-  credit-guard.ts  budget checks, token reservations, per-project generate
-                   locks (CreditBudgetError)
+  credit-guard.ts  daily budget (cloud tokens, local day) and token
+                   reservations (CreditBudgetError)
 shared/lib/ai-routing.ts  mode -> provider and default models
 shared/lib/ai-models.ts   model list and pricing
 API keys: electron/main/infra/api-key.service.ts (safeStorage, per provider).
@@ -797,8 +798,7 @@ proxy, TLS and cookies apply). Variables of the active environment are
 passed in. Evidence (request, response, failed assertion) is redacted
 before storage.
 Privacy: "Send API data to AI provider" off by default.
-Known gap: generated tests are created with empty pathParams, so `:id`
-segments are sent literally.
+stopRun() ends a run after the current test.
 Docs: docs/AI_ENGINEER.md. Tests: tests/ai-engineer.test.ts.
 
 
@@ -990,9 +990,9 @@ Studio) is not migrated. Encrypted values are tied to the machine.
   npx vitest run tests/network-tls.test.ts   one suite
   npm run test:watch  watch mode
 
-41 suites cover: auth, inheritance, workspace store, GraphQL (logic + UI),
+69 suites cover: auth, inheritance, workspace store, GraphQL (logic + UI),
 response inspection, network engine / proxy / TLS / cookies, script sandbox,
-importers, OpenAPI import, collection files + folder sync, Code Scanner (11
+importers, OpenAPI import, collection files + folder sync, Code Scanner (14
 suites), mock server, MCP fields + stdio framing, AI gateway + credit guard,
 AI Engineer, redaction, settings registry, runtime IPC schema, updater,
 profile / activity, utils. Fixtures live in tests/fixtures/.
@@ -1045,7 +1045,6 @@ Limitations
   - No pm.sendRequest.
   - Form-data file bytes and cached GraphQL schemas are not written to
     collection folders.
-  - AI Engineer does not fill :path params in generated tests.
   - Code Scanner: one URL parameter per frontend wrapper; Fastify
     @fastify/autoload directory prefixes (only autoPrefix), NestJS
     RouterModule paths and MiddlewareConsumer.forRoutes auth, Django regex

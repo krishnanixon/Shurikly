@@ -1,6 +1,6 @@
 import { ipcMain, BrowserWindow, app, shell } from 'electron'
 import { IPC_CHANNELS } from '@shared/ipc/channels'
-import type { AIProviderConfigPatch, AIProviderId, CreateBugReportInput, IpcResult } from '@shared/types'
+import type { AIProviderConfigPatch, AIProviderId, CreateBugReportInput } from '@shared/types'
 import { settingsRepository } from '../repositories/settings.repository'
 import { usageRepository } from '../repositories/usage.repository'
 import { profileRepository } from '../repositories/profile.repository'

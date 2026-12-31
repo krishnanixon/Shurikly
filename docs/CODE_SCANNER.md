@@ -15,7 +15,8 @@ uploaded. AI enrichment is optional and asks first.
 
 Re-scanning the same folder merges changes into the collection instead of duplicating it.
 Edits you made to imported requests are kept. Watch mode re-scans when files change, and
-branch compare shows which endpoints were added, removed or changed between two git refs.
+branch compare shows which endpoints were added, removed or changed between a git ref and the
+current scan.
 From the results you can also create a mock server or an AI Engineer analysis, or export
 OpenAPI.
 

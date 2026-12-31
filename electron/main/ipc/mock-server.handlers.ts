@@ -1,6 +1,5 @@
 import { ipcMain } from 'electron'
 import { IPC_CHANNELS } from '@shared/ipc/channels'
-import type { IpcResult } from '@shared/types'
 import type {
   CreateMockServerInput,
   ImportCollectionToMockInput,
@@ -9,8 +8,7 @@ import type {
   MockRouteTestInput,
   UpdateMockServerInput
 } from '@shared/types/mock-server'
-import { mockServerManager, findAvailablePort } from '../mock-server/mock-server-manager'
-import { logger } from '../infra/logger.service'
+import { mockServerManager } from '../mock-server/mock-server-manager'
 import { activityRepository } from '../repositories/activity.repository'
 import { failure, success } from './result'
 

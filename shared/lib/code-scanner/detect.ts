@@ -17,10 +17,10 @@ const PACKAGE_JSON_RULES: FrameworkRule[] = [
   { id: 'hapi', label: 'hapi', supported: false, match: ['@hapi/hapi'] },
   { id: 'hono', label: 'Hono', supported: false, match: ['hono'] },
   { id: 'trpc', label: 'tRPC', supported: false, match: ['@trpc/server'] },
-  { id: 'axios', label: 'Axios (frontend calls)', supported: false, match: ['axios'] },
-  { id: 'react', label: 'React', supported: false, match: ['react'] },
-  { id: 'vue', label: 'Vue', supported: false, match: ['vue'] },
-  { id: 'angular', label: 'Angular', supported: false, match: ['@angular/core'] }
+  { id: 'axios', label: 'Axios (frontend calls)', supported: true, match: ['axios'] },
+  { id: 'react', label: 'React', supported: true, match: ['react'] },
+  { id: 'vue', label: 'Vue', supported: true, match: ['vue'] },
+  { id: 'angular', label: 'Angular', supported: true, match: ['@angular/core'] }
 ]
 
 /** Manifest file name → rules matched as case-insensitive tokens in its text. */

@@ -4,7 +4,7 @@ AI Engineer turns Shurikly into an API analysis and testing workflow while reusi
 
 ## What works without an AI provider
 
-- Structural **API analysis** from a collection or OpenAPI JSON
+- Structural **API analysis** from a collection or OpenAPI file (JSON or YAML)
 - **Baseline test generation** (reachability + missing-auth probes)
 - **Test execution** through the same path as Collection Runner (`prepareRequest` → IPC → main-process HTTP)
 - Assertions and **evidence-backed** results
@@ -23,6 +23,8 @@ Default: **Send API data to AI provider** is **off**.
 
 - GET/HEAD/OPTIONS low-risk tests can run with **Run safe tests**
 - POST/PUT/PATCH/DELETE tests are skipped unless you use **Run all (approved)**
+
+A running suite can be stopped; the results so far are kept.
 
 ## Storage
 

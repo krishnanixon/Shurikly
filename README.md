@@ -47,7 +47,7 @@ or the [latest release](https://github.com/krishnanixon/Shurikly/releases/latest
 | Windows 10 / 11 (x64) | `Shurikly-Setup-v1.0.0-x64.exe` |
 | Linux | `.AppImage` |
 
-Builds are not code-signed yet. On macOS, if the app is reported as damaged or from an
+macOS 13 or newer is required. Builds are not code-signed yet. On macOS, if the app is reported as damaged or from an
 unidentified developer, move it to Applications and run
 `xattr -cr /Applications/Shurikly.app` once. On Windows, choose **More info → Run anyway** in SmartScreen. On Linux,
 `chmod +x Shurikly-*.AppImage` before running it.
@@ -69,7 +69,7 @@ unidentified developer, move it to Applications and run
 - **Import / export**: import Postman, Insomnia (v4/v5), Bruno collection folders, HAR, OpenAPI and cURL, with format auto-detection and a summary of anything skipped; export Postman, OpenAPI, cURL, and Markdown/HTML API docs
 - **Mock Server**: local HTTP mock APIs from collections (`127.0.0.1` by default), parameterized routes, multiple responses per route (status, headers, body, delay) chosen by active/sequential/random mode or per request via `X-Mock-Response`, examples saved from real responses, templates, CORS, and request logs
 - **AI Engineer**: analyze a collection or OpenAPI file, generate baseline (+ optional AI) tests, run them through the request engine, and get failure analysis with evidence
-- **AI**: generate requests from plain English, explain responses, write tests, fix failing requests, and document collections (OpenAI, Anthropic, Gemini, OpenAI-compatible, or local Ollama)
+- **AI**: generate requests from plain English, explain responses, write tests, fix failing requests, and document collections (OpenAI, Anthropic, Gemini, DeepSeek, OpenRouter, your Claude Code login, or local Ollama)
 - **MCP**: a local server so Claude, Cursor, and other agents can list, edit, and send the requests in your live workspace
 - **Bug reports**: built-in diagnostics page with recent logs
 
@@ -109,12 +109,12 @@ tests/                  vitest
 
 Everything stays on your machine. There is no account, sync service, analytics, or
 telemetry. Requests go straight from your computer to the URLs you enter (or through the proxy you set). AI features
-are off until you add your own provider key (or run a local model with Ollama), and
+are off until you add your own provider key (or use Claude Code or a local Ollama model), and
 data is sent to that provider only when you trigger an AI action.
 
 ## Build from source
 
-Requires Node.js 20 (see `.nvmrc`) and npm 10+. Git is needed for branch compare in the
+Requires Node.js 22.12 or newer (see `.nvmrc`) and npm 10+. Git is needed for branch compare in the
 Code Scanner.
 
 ```bash

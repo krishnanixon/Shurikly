@@ -1,4 +1,4 @@
-import { app, dialog, shell } from 'electron'
+import { app, shell } from 'electron'
 import type { BrowserWindow } from 'electron'
 import { join } from 'path'
 import { IPC_CHANNELS } from '@shared/ipc/channels'
@@ -6,8 +6,8 @@ import type { IpcResult } from '@shared/types'
 import { COLLECTION_FILE } from '@shared/lib/collection-files'
 import { MAX_COLLECTION_FILES } from '@shared/lib/collection-files/node'
 import { collectionFoldersService } from '../infra/collection-folders.service'
-import { logger } from '../infra/logger.service'
 import { ipcSchemas, schema, validatedHandle } from './runtime-schema'
+import { showOpenDialog } from './dialogs'
 import { failure, success } from './result'
 
 const filesSchema = schema.record(ipcSchemas.text, { maxKeys: MAX_COLLECTION_FILES })
@@ -27,7 +27,7 @@ export function registerCollectionFolderHandlers(getMainWindow: () => BrowserWin
       try {
         const win = getMainWindow()
         if (!win) return failure(null, 'No active window')
-        const result = await dialog.showOpenDialog(win, {
+        const result = await showOpenDialog(win, {
           title: input.mode === 'open' ? 'Open a collection folder' : `Choose where to save "${input.collectionName ?? 'collection'}"`,
           buttonLabel: input.mode === 'open' ? 'Open Folder' : 'Save Here',
           message:

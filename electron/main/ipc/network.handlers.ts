@@ -1,7 +1,5 @@
-import { dialog } from 'electron'
 import type { BrowserWindow, WebContents } from 'electron'
 import { IPC_CHANNELS } from '@shared/ipc/channels'
-import type { IpcResult } from '@shared/types'
 import type {
   ClientCertificate,
   CookieDeleteInput,
@@ -10,11 +8,11 @@ import type {
   StoredCookie,
   WebSocketConnectInput
 } from '@shared/types/network'
-import { logger } from '../infra/logger.service'
 import { networkSettingsService } from '../network/network-settings.service'
 import { cookieJar, resolveProxyFor } from '../network/network-agents'
 import { webSocketService } from '../api-studio/websocket.service'
 import { ipcSchemas, schema, validatedHandle, type RuntimeSchema } from './runtime-schema'
+import { showOpenDialog } from './dialogs'
 import { failure, success } from './result'
 
 const shortString = schema.string({ max: 4_096 })
@@ -121,7 +119,7 @@ export function registerNetworkHandlers(getMainWindow: () => BrowserWindow | nul
             : input.kind === 'pem' || input.kind === 'key'
               ? [{ name: 'PEM', extensions: ['pem', 'crt', 'cer', 'key'] }]
               : []
-        const result = await dialog.showOpenDialog(win, {
+        const result = await showOpenDialog(win, {
           title: input.title,
           properties: ['openFile'],
           filters: [...filters, { name: 'All Files', extensions: ['*'] }]
