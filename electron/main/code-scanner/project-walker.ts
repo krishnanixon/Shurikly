@@ -3,14 +3,12 @@ import { join, relative, sep } from 'path'
 import ignore, { type Ignore } from 'ignore'
 
 /** Folders that never hold the project's own route definitions. */
-export const SKIPPED_DIRS = new Set([
+const SKIPPED_DIRS = new Set([
   'node_modules',
   '.git',
   '.hg',
   '.svn',
   'dist',
-  'build',
-  'out',
   '.next',
   '.nuxt',
   '.svelte-kit',
@@ -18,17 +16,28 @@ export const SKIPPED_DIRS = new Set([
   '.vercel',
   '.turbo',
   '.cache',
-  'coverage',
-  'vendor',
-  'target',
-  'bin',
-  'obj',
   '__pycache__',
   '.venv',
   'venv',
   '.idea',
   '.vscode'
 ])
+
+/** Usually build output or dependencies, but also ordinary words: `app/api/vendor/route.ts` is a route. */
+const AMBIGUOUS_DIRS = new Set(['build', 'out', 'coverage', 'vendor', 'target', 'bin', 'obj'])
+const SOURCE_DIRS = new Set(['src', 'pages', 'api', 'routes'])
+
+/** Whether the scan leaves out a folder, given its (relative, `/`-separated) path. */
+export function isSkippedDir(path: string): boolean {
+  const parts = path.split('/')
+  return parts.some((name, index) => {
+    if (SKIPPED_DIRS.has(name)) return true
+    if (!AMBIGUOUS_DIRS.has(name)) return false
+    const parents = parts.slice(0, index)
+    // `app/build` is normally the output of a project kept in `app`; deeper folders are its source.
+    return !parents.some((parent, i) => SOURCE_DIRS.has(parent) || (parent === 'app' && i < index - 1))
+  })
+}
 
 export interface WalkOptions {
   maxFiles: number
@@ -80,7 +89,7 @@ export async function walkProject(root: string, options: WalkOptions): Promise<W
       const absolute = join(dir, entry.name)
       const rel = toPosix(relative(root, absolute))
       if (entry.isDirectory()) {
-        if (SKIPPED_DIRS.has(entry.name) || ig.ignores(`${rel}/`)) continue
+        if (isSkippedDir(rel) || ig.ignores(`${rel}/`)) continue
         queue.push(absolute)
       } else if (entry.isFile() && !ig.ignores(rel) && options.include(rel)) {
         if (files.length >= options.maxFiles) return { files, truncated: true }

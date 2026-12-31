@@ -4,6 +4,14 @@ All notable product changes and behavior changes are recorded here.
 
 ## Unreleased
 
+- Fixed: the description of a scanned collection no longer contains the full path of your folder.
+- Fixed: dates and numbers in hand-edited collection files (`2024-01-01`, `1.10`) are kept exactly
+  as written.
+- Fixed: files changed during a scan or an AI run are scanned afterwards, re-scans keep values the
+  AI filled in, and comparing a very large project says that the result may be incomplete.
+- Fixed: the Code Scanner fills path parameters like `{user-id}` and `/{name}.{ext}`, builds form-
+  data for upload endpoints, finds `export const { GET } = handlers` and re-exported Next.js
+  handlers, and no longer skips route folders named like build output.
 - Removed: the **Prompt cache** setting, which had no effect.
 - Fixed: credit protection also turns off the OpenAI client's own retries, and the daily budget
   counts cloud tokens only, per local day.

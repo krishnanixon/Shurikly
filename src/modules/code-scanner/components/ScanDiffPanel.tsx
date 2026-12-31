@@ -23,11 +23,13 @@ function EndpointLabel({ endpoint }: { endpoint: DetectedEndpoint }) {
 export function ScanDiffPanel({
   title,
   diff,
+  note,
   actions,
   onClose
 }: {
   title: string
   diff: ScanDiff
+  note?: string
   actions?: ReactNode
   onClose: () => void
 }) {
@@ -67,6 +69,7 @@ export function ScanDiffPanel({
           </Button>
         </div>
       </div>
+      {note && <p className="text-xs text-muted-foreground">{note}</p>}
       {!isEmptyDiff(diff) && (
         <ul className="max-h-72 space-y-2 overflow-auto text-xs">
           {diff.removed.map((e) => (

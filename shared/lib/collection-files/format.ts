@@ -1,4 +1,5 @@
-import { dump, load } from 'js-yaml'
+import { dump } from 'js-yaml'
+import { loadYamlAsText } from '../yaml'
 
 /**
  * On-disk layout of a collection folder. See docs/COLLECTION_FILES.md.
@@ -95,7 +96,7 @@ export function toYaml(doc: Record<string, unknown>): string {
 }
 
 export function fromYaml(text: string): Record<string, unknown> {
-  const value = load(text)
+  const value = loadYamlAsText(text)
   if (value == null) return {}
   if (typeof value !== 'object' || Array.isArray(value)) throw new Error('Expected a YAML mapping at the top level')
   return value as Record<string, unknown>

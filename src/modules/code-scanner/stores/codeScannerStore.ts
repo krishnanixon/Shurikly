@@ -25,7 +25,20 @@ export interface CompareState {
   commit?: string
   /** Endpoints at the ref; the page diffs them against the current scan, so re-scans stay current. */
   base?: DetectedEndpoint[]
+  /** The ref has more files than a scan reads, so some differences are not real. */
+  truncated?: boolean
   error?: string
+}
+
+const isBlank = (value: unknown) =>
+  value === undefined || value === null || value === '' || value === 0 || value === false || (Array.isArray(value) && value.length === 0)
+
+/** Values the AI filled in, put back where the new scan only has a placeholder. */
+function keepFilled(next: unknown, old: unknown): unknown {
+  if (isBlank(next)) return old ?? next
+  if (!next || !old || typeof next !== 'object' || typeof old !== 'object') return next
+  if (Array.isArray(next)) return Array.isArray(old) && old.length ? [keepFilled(next[0], old[0]), ...next.slice(1)] : next
+  return Object.fromEntries(Object.entries(next).map(([key, value]) => [key, keepFilled(value, (old as Record<string, unknown>)[key])]))
 }
 
 /**
@@ -42,6 +55,15 @@ function carryOver(previous: CodeScanResult, next: CodeScanResult, selected: Rec
       summary: e.summary ?? old.summary,
       description: e.description ?? old.description,
       responseExample: e.responseExample ?? old.responseExample,
+      parameters: e.parameters.map((p) => {
+        const filled = old.parameters.find((o) => o.in === p.in && o.name === p.name)
+        return { ...p, example: p.example || filled?.example, description: p.description ?? filled?.description }
+      }),
+      ...(e.requestBody
+        ? { requestBody: { ...e.requestBody, example: keepFilled(e.requestBody.example, old.requestBody?.example) } }
+        : old.aiEnriched.includes('body') && old.requestBody
+          ? { requestBody: old.requestBody }
+          : {}),
       aiEnriched: old.aiEnriched
     }
   })
@@ -85,6 +107,8 @@ interface CodeScannerState {
   closeCompare: () => void
 }
 
+/** Source files changed while a scan or an AI run was busy; scan again when it ends. */
+let changedMeanwhile = false
 let stopWatchListener: (() => void) | null = null
 
 export const useCodeScannerStore = create<CodeScannerState>()((set, get) => {
@@ -93,6 +117,7 @@ export const useCodeScannerStore = create<CodeScannerState>()((set, get) => {
     const { enrichId } = get().enrich
     if (enrichId) void window.electronAPI.codeScanner.cancel(enrichId)
     const scanId = uuidv4()
+    changedMeanwhile = false
     set({ status: 'scanning', rootPath, scanId, progress: null, error: null, enrich: IDLE_ENRICH })
     const stopListening = window.electronAPI.codeScanner.onProgress((progress) => {
       if (progress.scanId === get().scanId) set({ progress })
@@ -133,7 +158,17 @@ export const useCodeScannerStore = create<CodeScannerState>()((set, get) => {
       })
     } finally {
       stopListening()
+      rescanIfChanged()
     }
+  }
+
+  const isBusy = () => get().status === 'scanning' || get().enrich.phase === 'running'
+
+  function rescanIfChanged(): void {
+    const { rootPath, watching } = get()
+    if (!changedMeanwhile || isBusy()) return
+    changedMeanwhile = false
+    if (watching && rootPath) void runScan(rootPath, 'watch')
   }
 
   return {
@@ -219,6 +254,7 @@ export const useCodeScannerStore = create<CodeScannerState>()((set, get) => {
       } finally {
         stopListening()
         set({ enrich: IDLE_ENRICH })
+        rescanIfChanged()
       }
     },
 
@@ -239,8 +275,10 @@ export const useCodeScannerStore = create<CodeScannerState>()((set, get) => {
       if (!response.success) throw new Error(response.error ?? 'Could not watch the folder')
       if (on && rootPath) {
         stopWatchListener = window.electronAPI.codeScanner.onChanged((changed) => {
-          // An AI run would be overwritten mid-way; the next change re-scans.
-          if (changed === get().rootPath && get().status !== 'scanning' && get().enrich.phase !== 'running') void runScan(changed, 'watch')
+          if (changed !== get().rootPath) return
+          // An AI run would be overwritten mid-way.
+          if (isBusy()) changedMeanwhile = true
+          else void runScan(changed, 'watch')
         })
       }
       set({ watching: on && Boolean(rootPath) })
@@ -258,7 +296,7 @@ export const useCodeScannerStore = create<CodeScannerState>()((set, get) => {
         set({ compare: { phase: 'error', ref, error: response.error ?? 'Could not scan that branch' } })
         return
       }
-      set({ compare: { phase: 'done', ref, commit: response.data.commit, base: response.data.endpoints } })
+      set({ compare: { phase: 'done', ref, commit: response.data.commit, base: response.data.endpoints, truncated: response.data.truncated } })
     },
 
     closeCompare: () => set({ compare: { phase: 'idle', ref: get().compare.ref } })

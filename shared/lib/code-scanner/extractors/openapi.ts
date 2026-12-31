@@ -1,7 +1,7 @@
-import yaml from 'js-yaml'
 import type { AuthScheme, DetectedEndpoint } from '../../../types/code-scanner'
 import { parseOpenApiDocument } from '../../ai-engineer/openapi-import'
 import { joinRoutePaths } from '../paths'
+import { loadYaml } from '../../yaml'
 
 /** Placeholder `parseOpenApiDocument` returns when a document has no `servers`. */
 const PLACEHOLDER_BASE_URL = 'https://api.example.com'
@@ -62,7 +62,7 @@ function lineOfPath(lines: string[], path: string): number {
 export function extractOpenApi(file: string, content: string): OpenApiExtraction | null {
   let doc: unknown
   try {
-    doc = /\.ya?ml$/i.test(file) ? yaml.load(content) : JSON.parse(content)
+    doc = /\.ya?ml$/i.test(file) ? loadYaml(content) : JSON.parse(content)
   } catch {
     return null
   }

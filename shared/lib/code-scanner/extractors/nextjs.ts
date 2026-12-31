@@ -7,7 +7,7 @@
 import ts from 'typescript'
 import type { HttpMethod } from '../../../types/api-studio'
 import type { DetectedEndpoint } from '../../../types/code-scanner'
-import { joinRoutePaths } from '../paths'
+import { joinRoutePaths, pathParamName } from '../paths'
 import { addInput, emptyInputs, makeEndpoint, type EndpointDraft, type RequestInputs } from './common'
 import { readRequestInputs } from './request-inputs'
 import { hasModifier, isFunctionNode, lineOf, skipOuter, type FunctionNode } from './ts-utils'
@@ -35,7 +35,7 @@ function segmentToPath(segment: string): string | null {
   if (/^\(.*\)$/.test(segment) || segment.startsWith('@')) return '' // route groups and parallel slots
   if (segment.startsWith('_') || segment.startsWith('(.')) return null // private folders, intercepting routes
   const dynamic = segment.match(/^\[{1,2}(?:\.\.\.)?([^\]]+)\]{1,2}$/)
-  return dynamic ? `:${dynamic[1]}` : segment
+  return dynamic ? `:${pathParamName(dynamic[1])}` : segment
 }
 
 /** Maps a file to its Next.js route, or null when the file isn't a route handler. */
@@ -202,13 +202,20 @@ export function collectNextFacts(sf: ts.SourceFile): NextFileFacts | null {
         for (const decl of statement.declarationList.declarations) {
           if (ts.isIdentifier(decl.name) && HTTP_EXPORTS.has(decl.name.text) && decl.initializer) {
             add(decl.name.text as HttpMethod, handlerOf(decl.initializer), decl)
+          } else if (ts.isObjectBindingPattern(decl.name)) {
+            // `export const { GET, POST } = handlers`
+            for (const el of decl.name.elements) {
+              if (ts.isIdentifier(el.name) && HTTP_EXPORTS.has(el.name.text)) {
+                add(el.name.text as HttpMethod, { fn: null, wrapped: false }, el)
+              }
+            }
           }
         }
-      } else if (ts.isExportDeclaration(statement) && !statement.moduleSpecifier && statement.exportClause && ts.isNamedExports(statement.exportClause)) {
+      } else if (ts.isExportDeclaration(statement) && statement.exportClause && ts.isNamedExports(statement.exportClause)) {
         for (const el of statement.exportClause.elements) {
           if (HTTP_EXPORTS.has(el.name.text)) {
             const local = (el.propertyName ?? el.name).text
-            add(el.name.text as HttpMethod, { fn: functions.get(local) ?? null, wrapped: false }, el)
+            add(el.name.text as HttpMethod, { fn: statement.moduleSpecifier ? null : (functions.get(local) ?? null), wrapped: false }, el)
           }
         }
       }
