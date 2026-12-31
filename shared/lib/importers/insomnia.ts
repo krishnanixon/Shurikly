@@ -1,4 +1,4 @@
-import yaml from 'js-yaml'
+import { loadYaml } from '../yaml'
 import type { ApiCollection, ApiFolder, ApiRequest, KeyValuePair, RequestAuth, RequestBody } from '../../types/api-studio'
 import {
   NoteList,
@@ -27,7 +27,7 @@ type Doc = Record<string, unknown>
 function load(text: string): unknown {
   const trimmed = text.trim()
   if (trimmed.startsWith('{')) return JSON.parse(trimmed)
-  return yaml.load(trimmed)
+  return loadYaml(trimmed)
 }
 
 export function isInsomniaExport(value: unknown): boolean {

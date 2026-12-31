@@ -416,6 +416,11 @@ function ScanResults({
         <ScanDiffPanel
           title={`API changes compared with ${compare.ref}${compare.commit ? ` (${compare.commit.slice(0, 7)})` : ''}`}
           diff={compareDiff}
+          note={
+            compare.truncated || result.stats.truncated
+              ? 'This project has more files than one scan reads, so some added or removed endpoints may not be real.'
+              : undefined
+          }
           onClose={closeCompare}
         />
       )}

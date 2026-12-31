@@ -78,6 +78,15 @@ function asList(value: unknown, field: string): unknown[] {
   return value
 }
 
+/** Numbers arrive as text: the reader keeps `1.10` and `2024-01-01` as written. */
+function asNumber(value: unknown, field: string): number | undefined {
+  const text = asText(value, field)?.trim()
+  if (text === undefined) return undefined
+  const number = Number(text)
+  if (!text || !Number.isFinite(number)) throw new ShapeError(`\`${field}\` must be a number`)
+  return number
+}
+
 /** Scalars are accepted as text so `value: 8080` or `value: true` in a hand-edited file still work. */
 function asText(value: unknown, field: string): string | undefined {
   if (value === undefined || value === null) return undefined
@@ -133,8 +142,8 @@ function readAuth(value: unknown, field: string): RequestAuth | undefined {
   if (!type) throw new ShapeError(`\`${field}.type\` is required`)
   const auth: Record<string, unknown> = {}
   for (const [key, child] of Object.entries(doc)) {
-    if (child === undefined || child === null) continue
-    auth[key] = typeof child === 'object' ? child : typeof child === 'string' ? child : String(child)
+    const text = asText(child, `${field}.${key}`)
+    if (text !== undefined) auth[key] = text
   }
   return auth as unknown as RequestAuth
 }
@@ -155,6 +164,23 @@ function readBody(value: unknown, ownerId: string): RequestBody {
 function readScripts(value: unknown): { preRequest?: string; tests?: string } {
   const doc = asDoc(value, 'scripts') ?? {}
   return { preRequest: asText(doc.preRequest, 'scripts.preRequest'), tests: asText(doc.tests, 'scripts.tests') }
+}
+
+/** Links the request to the scanned route; without its key and structure the link is useless. */
+function readScan(value: unknown): ApiRequest['scan'] {
+  const doc = asDoc(value, 'scan')
+  const key = asText(doc?.key, 'scan.key')
+  const structure = asText(doc?.structure, 'scan.structure')
+  if (key === undefined || structure === undefined) return undefined
+  if (doc?.sources === undefined) return { key, structure }
+  const sources = asList(doc.sources, 'scan.sources').map((item, index) => {
+    const row = asDoc(item, `scan.sources[${index}]`) ?? {}
+    return {
+      file: asText(row.file, `scan.sources[${index}].file`) ?? '',
+      line: asNumber(row.line, `scan.sources[${index}].line`) ?? 1
+    }
+  })
+  return { key, structure, sources }
 }
 
 function readRequest(doc: Doc, fallbackId: string, fallbackName: string, folderId: string | null, now: string): ApiRequest {
@@ -180,8 +206,7 @@ function readRequest(doc: Doc, fallbackId: string, fallbackName: string, folderI
   if (type !== undefined) request.requestType = type as RequestType
   if (doc.pathParams !== undefined) request.pathParams = readPairs(doc.pathParams, 'pathParams', id)
   if (doc.timeoutMs !== undefined) {
-    if (typeof doc.timeoutMs !== 'number' || !Number.isFinite(doc.timeoutMs)) throw new ShapeError('`timeoutMs` must be a number')
-    request.timeoutMs = doc.timeoutMs
+    request.timeoutMs = asNumber(doc.timeoutMs, 'timeoutMs')
   }
   if (scripts.preRequest !== undefined) request.preRequestScript = scripts.preRequest
   if (scripts.tests !== undefined) request.tests = scripts.tests
@@ -196,8 +221,8 @@ function readRequest(doc: Doc, fallbackId: string, fallbackName: string, folderI
     const operationName = asText(graphql.operationName, 'graphql.operationName')
     if (operationName) request.graphql.operationName = operationName
   }
-  const scan = asDoc(doc.scan, 'scan')
-  if (scan) request.scan = scan as unknown as ApiRequest['scan']
+  const scan = readScan(doc.scan)
+  if (scan) request.scan = scan
   return request
 }
 

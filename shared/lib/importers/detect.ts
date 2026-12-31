@@ -1,8 +1,8 @@
-import yaml from 'js-yaml'
 import { isRecord, type ImportFormat } from './common'
 import { isHar } from './har'
 import { isInsomniaExport } from './insomnia'
 import { isOpenApiDocument } from './openapi'
+import { loadYaml } from '../yaml'
 
 /** Parses pasted or dropped text as JSON, falling back to YAML. */
 export function parseStructured(text: string): unknown {
@@ -16,7 +16,7 @@ export function parseStructured(text: string): unknown {
     }
   }
   try {
-    return yaml.load(trimmed)
+    return loadYaml(trimmed)
   } catch {
     return undefined
   }

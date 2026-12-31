@@ -86,6 +86,9 @@ const BAD_FORMAT: Record<string, string> = {
 export function validationCases(endpoint: DetectedEndpoint): ValidationCase[] {
   const schema = endpoint.requestBody?.schema
   if (!schema?.properties || !BODY_METHODS.has(endpoint.method) || endpoint.graphql) return []
+  // The cases are JSON bodies; a form or upload endpoint would reject them whatever they contain.
+  const types = endpoint.requestBody?.contentTypes ?? []
+  if (types.length > 0 && !types.some((type) => type.includes('json'))) return []
   const valid = validBody(schema, endpoint.requestBody?.example)
   const fields = Object.entries(schema.properties)
   const without = (name: string) => Object.fromEntries(Object.entries(valid).filter(([k]) => k !== name))
@@ -95,7 +98,7 @@ export function validationCases(endpoint: DetectedEndpoint): ValidationCase[] {
     .filter((name) => name in schema.properties!)
     .map((name) => ({ id: `missing:${name}`, label: `missing ${name}`, body: without(name) }))
   const format: ValidationCase[] = []
-  const types: ValidationCase[] = []
+  const wrongTypes: ValidationCase[] = []
   const limits: ValidationCase[] = []
   for (const [name, rules] of fields) {
     if (rules.format && BAD_FORMAT[rules.format]) {
@@ -104,7 +107,7 @@ export function validationCases(endpoint: DetectedEndpoint): ValidationCase[] {
     if (rules.enum?.length) format.push({ id: `enum:${name}`, label: `${name} not one of the allowed values`, body: withValue(name, '__invalid__') })
     // A format case already sends the wrong kind of value.
     else if (rules.type && !rules.format && WRONG_TYPE[rules.type] !== undefined) {
-      types.push({ id: `type:${name}`, label: `${name} is not ${rules.type === 'integer' ? 'an integer' : `a ${rules.type}`}`, body: withValue(name, WRONG_TYPE[rules.type]) })
+      wrongTypes.push({ id: `type:${name}`, label: `${name} is not ${rules.type === 'integer' ? 'an integer' : `a ${rules.type}`}`, body: withValue(name, WRONG_TYPE[rules.type]) })
     }
     if (rules.minLength !== undefined && rules.minLength > 0) {
       limits.push({ id: `minLength:${name}`, label: `${name} shorter than ${rules.minLength}`, body: withValue(name, 'x'.repeat(rules.minLength - 1)) })
@@ -115,7 +118,7 @@ export function validationCases(endpoint: DetectedEndpoint): ValidationCase[] {
     if (rules.minimum !== undefined) limits.push({ id: `minimum:${name}`, label: `${name} below ${rules.minimum}`, body: withValue(name, rules.minimum - 1) })
     if (rules.maximum !== undefined) limits.push({ id: `maximum:${name}`, label: `${name} above ${rules.maximum}`, body: withValue(name, rules.maximum + 1) })
   }
-  return [...missing, ...format, ...types, ...limits].slice(0, MAX_CASES_PER_ENDPOINT)
+  return [...missing, ...format, ...wrongTypes, ...limits].slice(0, MAX_CASES_PER_ENDPOINT)
 }
 
 /** Test script for a validation case: a 4xx that isn't about auth or routing passes; 2xx and 5xx fail. */

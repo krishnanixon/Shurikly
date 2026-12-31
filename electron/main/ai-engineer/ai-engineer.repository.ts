@@ -108,29 +108,6 @@ export class AiEngineerRepository {
   listFindings(): AiFinding[] {
     return [...this.load().findings]
   }
-
-  getDashboardStats() {
-    const doc = this.load()
-    const latestAnalysis = doc.analyses[0]
-    const runs = doc.runs
-    const totalTests = runs.reduce((s, r) => s + r.total, 0)
-    const passed = runs.reduce((s, r) => s + r.passed, 0)
-    const findings = doc.findings
-    return {
-      endpointCount: latestAnalysis?.spec.endpointCount ?? 0,
-      analysisCount: doc.analyses.length,
-      suiteCount: doc.suites.length,
-      runCount: runs.length,
-      testsExecuted: totalTests,
-      passRate: totalTests > 0 ? Math.round((passed / totalTests) * 1000) / 10 : 0,
-      findings: {
-        high: findings.filter((f) => f.severity === 'high' || f.severity === 'critical').length,
-        medium: findings.filter((f) => f.severity === 'medium').length,
-        low: findings.filter((f) => f.severity === 'low' || f.severity === 'info').length
-      },
-      recentFindings: findings.slice(0, 5)
-    }
-  }
 }
 
 export const aiEngineerRepository = new AiEngineerRepository()

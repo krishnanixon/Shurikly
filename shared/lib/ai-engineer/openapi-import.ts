@@ -109,7 +109,17 @@ function swagger2Body(
     return {
       required: form.some((f) => f.required),
       contentTypes: types.length ? types : ['application/x-www-form-urlencoded'],
-      example: Object.fromEntries(form.map((f) => [f.name as string, paramExample(f, root) ?? '']))
+      example: Object.fromEntries(form.map((f) => [f.name as string, paramExample(f, root) ?? ''])),
+      ...(form.some((f) => f.type === 'file')
+        ? {
+            schema: {
+              type: 'object' as const,
+              properties: Object.fromEntries(
+                form.filter((f) => f.type === 'file').map((f) => [f.name as string, { type: 'string' as const, format: 'binary' }])
+              )
+            }
+          }
+        : {})
     }
   }
   return undefined

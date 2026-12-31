@@ -1,7 +1,7 @@
 import { v4 as uuidv4 } from 'uuid'
-import type { ApiCollection, ApiFolder, ApiRequest, KeyValuePair, RequestAuth, RequestBody } from '../../types/api-studio'
+import type { ApiCollection, ApiFolder, ApiRequest, FormDataField, KeyValuePair, RequestAuth, RequestBody } from '../../types/api-studio'
 import type { AuthScheme, DetectedEndpoint } from '../../types/code-scanner'
-import { pathParamNames, toColonParams } from './paths'
+import { pathParamNames, toRequestPath } from './paths'
 import { groupEndpoints, hasAuthSegment } from './group'
 import { validationCases, validationTestScript } from './validation-tests'
 import { endpointKey, requestStructure } from './fingerprint'
@@ -132,6 +132,15 @@ function requestBody(endpoint: DetectedEndpoint): RequestBody {
     const lines = Object.entries(example as Record<string, unknown>).map(([k, v]) => `${k}=${typeof v === 'object' ? JSON.stringify(v) : String(v ?? '')}`)
     return { type: 'x-www-form-urlencoded', content: lines.join('\n') }
   }
+  if (!isJson && types.some((ct) => ct.includes('multipart/form-data')) && example && typeof example === 'object') {
+    const rules = endpoint.requestBody?.schema?.properties
+    const formData = Object.entries(example as Record<string, unknown>).map(([key, value]): FormDataField => {
+      const isFile = rules?.[key]?.format === 'binary' || rules?.[key]?.items?.format === 'binary'
+      const text = typeof value === 'object' && value !== null ? JSON.stringify(value) : String(value ?? '')
+      return { id: uuidv4(), key, value: isFile ? '' : text, enabled: true, type: isFile ? 'file' : 'text' }
+    })
+    return { type: 'form-data', content: '', formData }
+  }
   if (!isJson) return { type: 'text', content: typeof example === 'string' ? example : '' }
   return { type: 'json', content: JSON.stringify(example ?? {}, null, 2) }
 }
@@ -151,7 +160,7 @@ function requestDescription(endpoint: DetectedEndpoint): string {
 }
 
 function toRequest(endpoint: DetectedEndpoint, folderId: string | null, collectionHasAuth: boolean, baseOrigin: string, now: string): ApiRequest {
-  const path = toColonParams(endpoint.path)
+  const path = toRequestPath(endpoint.path)
   const queryParams = endpoint.parameters
     .filter((p) => p.in === 'query')
     .map((p) => keyValue(p.name, p.example ?? '', p.required, p.description))

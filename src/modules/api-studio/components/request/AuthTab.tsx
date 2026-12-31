@@ -158,6 +158,39 @@ export function AuthTab({ auth, onChange, inherit }: AuthTabProps) {
     }
   }
 
+  /** Gets a new access token without signing in again. */
+  async function handleRefreshToken() {
+    const sent = resolveAuth()
+    if (!sent) return
+    if (!sent.oauth2TokenUrl || !sent.oauth2ClientId) {
+      toast.error('Token URL and Client ID are required')
+      return
+    }
+    setOauthLoading(true)
+    try {
+      const tokenRes = await window.electronAPI.apiStudio.oauth2.exchangeToken({
+        tokenUrl: sent.oauth2TokenUrl,
+        clientId: sent.oauth2ClientId,
+        clientSecret: sent.oauth2ClientSecret,
+        grantType: 'refresh_token',
+        refreshToken: sent.oauth2RefreshToken
+      })
+      if (!tokenRes.success || !tokenRes.data) {
+        toast.error(tokenRes.error ?? 'Could not refresh the token')
+        return
+      }
+      onChange({
+        ...auth,
+        oauth2AccessToken: tokenRes.data.accessToken,
+        // Servers that don't rotate refresh tokens leave it out: the current one stays valid.
+        oauth2RefreshToken: tokenRes.data.refreshToken ?? auth.oauth2RefreshToken
+      })
+      toast.success('Access token refreshed')
+    } finally {
+      setOauthLoading(false)
+    }
+  }
+
   return (
     <div className="space-y-4 p-3">
       <Field label="Type">
@@ -506,6 +539,11 @@ export function AuthTab({ auth, onChange, inherit }: AuthTabProps) {
             {oauthLoading ? <Spinner size="sm" /> : <Shield className="h-3.5 w-3.5" />}
             Get New Access Token
           </Button>
+          {auth.oauth2RefreshToken && (
+            <Button size="sm" variant="outline" className="ml-2" onClick={() => void handleRefreshToken()} disabled={oauthLoading}>
+              Refresh token
+            </Button>
+          )}
           {auth.oauth2AccessToken && (
             <Field label="Access Token">
               <SecretInput value={auth.oauth2AccessToken} readOnly />

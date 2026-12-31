@@ -3,7 +3,7 @@ import { basename, dirname, join, resolve } from 'path'
 import { app } from 'electron'
 import type { CodeScanInput, CodeScanProgress, CodeScanResult, DetectedEndpoint } from '@shared/types/code-scanner'
 import { ProjectAnalyzer, isCandidateFile } from '@shared/lib/code-scanner/analyzer'
-import { SKIPPED_DIRS, walkProject } from './project-walker'
+import { isSkippedDir, walkProject } from './project-walker'
 import { readFilesAtRef } from './git-ref'
 import { logger } from '../infra/logger.service'
 
@@ -158,7 +158,7 @@ class CodeScannerService {
       fsWatcher = watch(root, { recursive: true }, (_event, filename) => {
         if (!filename) return
         const path = filename.toString().split(/[\\/]/).join('/')
-        if (path.split('/').some((part) => SKIPPED_DIRS.has(part)) || !isCandidateFile(path)) return
+        if (isSkippedDir(path.split('/').slice(0, -1).join('/')) || !isCandidateFile(path)) return
         if (timer) clearTimeout(timer)
         timer = setTimeout(() => onChange(root), WATCH_DEBOUNCE_MS)
       })

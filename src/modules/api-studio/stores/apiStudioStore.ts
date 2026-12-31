@@ -38,7 +38,6 @@ import { formatGraphQL } from '../services/graphql/document'
 import { migrateWorkspaceState, WORKSPACE_SCHEMA_VERSION } from '../services/graphql/migrate'
 import { applyRequestType, createDefaultGraphQLConfig } from '../services/graphql/model'
 import { buildIntrospectionRequest, readIntrospectionResult } from '../services/graphql/schema'
-import { importCollectionJson } from '../services/collectionImport'
 import type { ImportResult } from '@shared/lib/importers'
 
 const MAX_HISTORY = 200
@@ -233,7 +232,6 @@ interface ApiStudioState {
   setHistoryMethodFilter: (method: HttpMethod | 'all') => void
 
   // Import / export
-  importCollection: (json: string) => string | null
   /** Adds everything an importer produced (collections and environments); returns the first collection id. */
   addImportResult: (result: ImportResult) => string | null
   /** Adds a collection built elsewhere (e.g. by the Code Scanner). */
@@ -1177,27 +1175,6 @@ export const useApiStudioStore = create<ApiStudioState>()(
 
       clearHistory: () => set({ history: [] }),
       setHistoryMethodFilter: (method) => set({ historyMethodFilter: method }),
-
-      importCollection: (json) => {
-        try {
-          const { collection, warnings, variables } = importCollectionJson(json)
-          const now = new Date().toISOString()
-          const variableEnv: ApiEnvironment | null = variables?.length
-            ? { id: uuidv4(), name: `${collection.name} variables`, variables, createdAt: now, updatedAt: now }
-            : null
-          set((state) => ({
-            collections: [...state.collections, collection],
-            environments: variableEnv ? [...state.environments, variableEnv] : state.environments
-          }))
-          if (variableEnv) toast.success(`Imported ${variableEnv.variables.length} variables as environment "${variableEnv.name}"`)
-          toast.success(`Imported "${collection.name}" (${collection.requests.length} requests)`)
-          warnings.forEach((w) => toast.warning(w))
-          return collection.id
-        } catch {
-          toast.error('Invalid Postman collection JSON')
-          return null
-        }
-      },
 
       addImportResult: (result) => {
         const environments: ApiEnvironment[] = result.environments.map((env) => ({ ...env, id: uuidv4() }))

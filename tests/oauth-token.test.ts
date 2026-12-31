@@ -65,6 +65,11 @@ describe('OAuth 2.0 token request', () => {
     })
   })
 
+  it('refreshes a token without signing in again', async () => {
+    await oauth2Service.exchangeToken({ ...input(`http://127.0.0.1:${port}/token`), grantType: 'refresh_token', refreshToken: 'def' })
+    expect(Object.fromEntries(new URLSearchParams(seen[0].body))).toMatchObject({ grant_type: 'refresh_token', refresh_token: 'def' })
+  })
+
   it('goes through the configured proxy', async () => {
     const settings = structuredClone(networkSettingsService.get())
     settings.proxy = { ...settings.proxy, mode: 'manual', httpProxy: `http://127.0.0.1:${port}`, bypass: '' }

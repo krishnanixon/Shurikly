@@ -4,7 +4,7 @@
  */
 import { execFile, spawn } from 'child_process'
 import { promisify } from 'util'
-import { SKIPPED_DIRS } from './project-walker'
+import { isSkippedDir } from './project-walker'
 
 const run = promisify(execFile)
 const MAX_BUFFER = 64 * 1024 * 1024
@@ -76,7 +76,7 @@ export async function readFilesAtRef(
   let truncated = false
   for (const repoPath of listed) {
     const path = prefix ? repoPath.slice(prefix.length + 1) : repoPath
-    if (path.split('/').some((part) => SKIPPED_DIRS.has(part)) || !options.include(path)) continue
+    if (isSkippedDir(path.split('/').slice(0, -1).join('/')) || !options.include(path)) continue
     if (wanted.length >= options.maxFiles) {
       truncated = true
       break

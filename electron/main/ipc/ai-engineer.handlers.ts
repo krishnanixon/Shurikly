@@ -45,14 +45,6 @@ export function registerAiEngineerHandlers(): void {
     }
   })
 
-  ipcMain.handle(IPC_CHANNELS.AI_ENGINEER_DASHBOARD, () => {
-    try {
-      return success(aiEngineerRepository.getDashboardStats())
-    } catch (e) {
-      return failure(e instanceof Error ? e.message : 'Failed to load dashboard')
-    }
-  })
-
   ipcMain.handle(IPC_CHANNELS.AI_ENGINEER_ANALYZE, async (_e, input: AnalyzeApiInput) => {
     try {
       return success(await analysisService.analyze(input ?? {}))

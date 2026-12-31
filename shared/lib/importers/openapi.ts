@@ -1,7 +1,7 @@
-import yaml from 'js-yaml'
 import { buildCollectionFromEndpoints } from '../code-scanner/spec-to-collection'
 import { extractOpenApi } from '../code-scanner/extractors/openapi'
 import { NoteList, environment, isRecord, kv, str, summarize, type ImportResult } from './common'
+import { loadYaml } from '../yaml'
 
 export function isOpenApiDocument(value: unknown): boolean {
   return isRecord(value) && isRecord(value.paths) && (typeof value.openapi === 'string' || typeof value.swagger === 'string')
@@ -10,7 +10,7 @@ export function isOpenApiDocument(value: unknown): boolean {
 /** OpenAPI 3 / Swagger 2 (JSON or YAML), built the same way the Code Scanner builds collections. */
 export function importOpenApi(text: string, now = new Date().toISOString()): ImportResult {
   const isJsonText = text.trim().startsWith('{')
-  const doc = isJsonText ? (JSON.parse(text) as unknown) : yaml.load(text)
+  const doc = isJsonText ? (JSON.parse(text) as unknown) : loadYaml(text)
   if (!isOpenApiDocument(doc)) throw new Error('Not an OpenAPI document')
   const extraction = extractOpenApi(isJsonText ? 'openapi.json' : 'openapi.yaml', text)
   if (!extraction) throw new Error('Could not read the OpenAPI document')

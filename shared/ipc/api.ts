@@ -190,7 +190,6 @@ export interface ElectronAPI {
     runTests: (input: RunApiTestsInput) => Promise<IpcResult<ApiTestRun>>
     runPreRequest: (input: RunPreRequestScriptInput) => Promise<IpcResult<PreRequestScriptResult>>
     saveResponse: (input: SaveResponseFileInput) => Promise<IpcResult<string>>
-    pickImportCollection: () => Promise<IpcResult<string>>
     /** Bruno collection folder: `bruno.json` and `.bru` files; `null` when the picker was cancelled. */
     pickImportFolder: () => Promise<IpcResult<{ name: string; files: Array<{ path: string; content: string }> } | null>>
     exportCollection: (input: ExportCollectionFileInput) => Promise<IpcResult<string>>
@@ -259,18 +258,6 @@ export interface ElectronAPI {
     getConfig: () => Promise<IpcResult<AiEngineerConfig>>
     updateConfig: (patch: Partial<AiEngineerConfig>) => Promise<IpcResult<AiEngineerConfig>>
     status: () => Promise<IpcResult<{ providerOnline: boolean }>>
-    dashboard: () => Promise<
-      IpcResult<{
-        endpointCount: number
-        analysisCount: number
-        suiteCount: number
-        runCount: number
-        testsExecuted: number
-        passRate: number
-        findings: { high: number; medium: number; low: number }
-        recentFindings: AiFinding[]
-      }>
-    >
     analyze: (input: AnalyzeApiInput) => Promise<IpcResult<ApiAnalysisRecord>>
     listAnalyses: () => Promise<IpcResult<ApiAnalysisRecord[]>>
     generateTests: (input: GenerateAiTestsInput) => Promise<IpcResult<AiTestSuite>>

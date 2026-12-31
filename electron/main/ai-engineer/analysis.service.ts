@@ -4,6 +4,7 @@ import type { AnalyzeApiInput, ApiAnalysisRecord } from '@shared/types/ai-engine
 import { buildApiSpecFromCollection } from '@shared/lib/ai-engineer/collection-spec'
 import { parseOpenApiDocument } from '@shared/lib/ai-engineer/openapi-import'
 import { sanitizeSpecForAi } from '@shared/lib/ai-engineer/sanitize-for-ai'
+import { loadYaml } from '@shared/lib/yaml'
 import { aiEngineerRepository } from './ai-engineer.repository'
 import { aiEngineerProvider } from './ai-engineer-provider'
 import { logger } from '../infra/logger.service'
@@ -15,12 +16,17 @@ function asCollection(value: unknown): ApiCollection | null {
   return c
 }
 
+/** API descriptions come as JSON or YAML. */
+function toJson(text: string): string {
+  return text.trim().startsWith('{') ? text : JSON.stringify(loadYaml(text))
+}
+
 export class AnalysisService {
   async analyze(input: AnalyzeApiInput): Promise<ApiAnalysisRecord> {
     const config = aiEngineerRepository.getConfig()
     let spec =
       input.openApiJson?.trim()
-        ? parseOpenApiDocument(input.openApiJson, input.collectionName ?? 'OpenAPI')
+        ? parseOpenApiDocument(toJson(input.openApiJson), input.collectionName ?? 'OpenAPI')
         : null
 
     if (!spec) {

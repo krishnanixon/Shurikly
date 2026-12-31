@@ -14,19 +14,38 @@ export function joinRoutePaths(...parts: string[]): string {
   return normalizeRoutePath(segments.join('/'))
 }
 
-/** Names of `:id` and `{id}` path params, in order, without duplicates. */
-export function pathParamNames(path: string): string[] {
-  const names: string[] = []
-  for (const match of path.matchAll(/:([A-Za-z0-9_]+)|\{([A-Za-z0-9_.-]+)\}/g)) {
-    const name = match[1] ?? match[2]
-    if (name && !names.includes(name)) names.push(name)
-  }
-  return names
+/** A name API Studio accepts as a path parameter: `user-id` → `user_id`. */
+export function pathParamName(name: string): string {
+  return name.replace(/\W/g, '_').replace(/^(?=\d)/, '_')
 }
 
-/** Rewrites OpenAPI `{id}` params as `:id` so every imported request uses one style. */
-export function toColonParams(path: string): string {
-  return path.replace(/\{([A-Za-z0-9_.-]+)\}/g, ':$1')
+const COLON_PARAM = /:([A-Za-z0-9_]+)/g
+const BRACE_PARAM = /\{([^{}]+)\}/g
+
+/** The params of one path segment. In `{id}:activate`, only the braces mark a param. */
+function segmentParams(segment: string): RegExp {
+  return segment.includes('{') ? BRACE_PARAM : COLON_PARAM
+}
+
+/** Names of `:id` and `{id}` path params, in order, without duplicates. */
+export function pathParamNames(path: string): string[] {
+  const names = path.split('/').flatMap((segment) => [...segment.matchAll(segmentParams(segment))].map((m) => pathParamName(m[1])))
+  return [...new Set(names)]
+}
+
+/**
+ * Path as API Studio writes it: `:id` for a param that fills its segment, and `{id}` for params that
+ * share one (`/{name}.{ext}`, `/:from-:to`), where `:` could not tell where the name ends.
+ */
+export function toRequestPath(path: string): string {
+  return path
+    .split('/')
+    .map((segment) => {
+      const whole = /^(?::([A-Za-z0-9_]+)|\{([^{}]+)\})$/.exec(segment)
+      if (whole) return `:${pathParamName(whole[1] ?? whole[2])}`
+      return segment.replace(segmentParams(segment), (_match, name: string) => `{${pathParamName(name)}}`)
+    })
+    .join('/')
 }
 
 /** Identity for de-duplication: param names don't matter, only their positions. */

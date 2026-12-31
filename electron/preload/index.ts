@@ -115,7 +115,6 @@ const api: ElectronAPI = {
       ipcRenderer.invoke(IPC_CHANNELS.API_STUDIO_RUN_PRE_REQUEST, input),
     saveResponse: (input) =>
       ipcRenderer.invoke(IPC_CHANNELS.API_STUDIO_SAVE_RESPONSE, input),
-    pickImportCollection: () => ipcRenderer.invoke(IPC_CHANNELS.API_STUDIO_PICK_IMPORT_COLLECTION),
     pickImportFolder: () => ipcRenderer.invoke(IPC_CHANNELS.API_STUDIO_PICK_IMPORT_FOLDER),
     exportCollection: (input) =>
       ipcRenderer.invoke(IPC_CHANNELS.API_STUDIO_EXPORT_COLLECTION, input),
@@ -189,7 +188,6 @@ const api: ElectronAPI = {
     getConfig: () => ipcRenderer.invoke(IPC_CHANNELS.AI_ENGINEER_GET_CONFIG),
     updateConfig: (patch) => ipcRenderer.invoke(IPC_CHANNELS.AI_ENGINEER_UPDATE_CONFIG, patch),
     status: () => ipcRenderer.invoke(IPC_CHANNELS.AI_ENGINEER_STATUS),
-    dashboard: () => ipcRenderer.invoke(IPC_CHANNELS.AI_ENGINEER_DASHBOARD),
     analyze: (input) => ipcRenderer.invoke(IPC_CHANNELS.AI_ENGINEER_ANALYZE, input),
     listAnalyses: () => ipcRenderer.invoke(IPC_CHANNELS.AI_ENGINEER_LIST_ANALYSES),
     generateTests: (input) => ipcRenderer.invoke(IPC_CHANNELS.AI_ENGINEER_GENERATE_TESTS, input),
