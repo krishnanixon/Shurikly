@@ -74,7 +74,8 @@ const api: ElectronAPI = {
     testConnection: (providerId) => ipcRenderer.invoke(IPC_CHANNELS.AI_TEST_CONNECTION, providerId),
     listModels: (providerId) => ipcRenderer.invoke(IPC_CHANNELS.AI_LIST_MODELS, providerId),
     getMetrics: () => ipcRenderer.invoke(IPC_CHANNELS.AI_METRICS),
-    chat: (messages, reference) => ipcRenderer.invoke(IPC_CHANNELS.AI_CHAT, messages, reference)
+    chat: (messages, reference) => ipcRenderer.invoke(IPC_CHANNELS.AI_CHAT, messages, reference),
+    cancelChat: () => ipcRenderer.invoke(IPC_CHANNELS.AI_CHAT_CANCEL)
   },
   usage: {
     getSummary: () => ipcRenderer.invoke(IPC_CHANNELS.USAGE_SUMMARY),

@@ -22,6 +22,8 @@ interface MockServerState {
   routeDrafts: Record<string, MockRoute>
   logs: MockRequestLog[]
   loading: boolean
+  /** Why the last action failed, as reported by the main process. */
+  error: string | null
   refresh: () => Promise<void>
   refreshStatuses: () => Promise<void>
   refreshLogs: (serverId: string) => Promise<void>
@@ -64,6 +66,7 @@ export const useMockServerStore = create<MockServerState>((set, get) => ({
   routeDrafts: {},
   logs: [],
   loading: false,
+  error: null,
 
   async refresh() {
     set({ loading: true })
@@ -120,7 +123,10 @@ export const useMockServerStore = create<MockServerState>((set, get) => ({
 
   async saveServer(server) {
     const res = await window.electronAPI.mockServer.save(server)
-    if (!res.success || !res.data) return false
+    if (!res.success || !res.data) {
+      set({ error: res.error ?? null })
+      return false
+    }
     set((s) => ({
       servers: s.servers.map((item) => (item.id === res.data!.id ? res.data! : item))
     }))
@@ -129,7 +135,10 @@ export const useMockServerStore = create<MockServerState>((set, get) => ({
 
   async deleteServer(id) {
     const res = await window.electronAPI.mockServer.delete(id)
-    if (!res.success) return false
+    if (!res.success) {
+      set({ error: res.error ?? null })
+      return false
+    }
     const { selectedServerId } = get()
     if (selectedServerId === id) set({ selectedServerId: null, selectedRouteId: null })
     await get().refresh()
@@ -138,7 +147,10 @@ export const useMockServerStore = create<MockServerState>((set, get) => ({
 
   async upsertRoute(serverId, route) {
     const res = await window.electronAPI.mockServer.upsertRoute({ serverId, route })
-    if (!res.success || !res.data) return false
+    if (!res.success || !res.data) {
+      set({ error: res.error ?? null })
+      return false
+    }
     set((s) => ({
       servers: s.servers.map((item) => (item.id === res.data!.id ? res.data! : item))
     }))
@@ -150,7 +162,10 @@ export const useMockServerStore = create<MockServerState>((set, get) => ({
 
   async deleteRoute(serverId, routeId) {
     const res = await window.electronAPI.mockServer.deleteRoute({ serverId, routeId })
-    if (!res.success || !res.data) return false
+    if (!res.success || !res.data) {
+      set({ error: res.error ?? null })
+      return false
+    }
     set((s) => ({
       servers: s.servers.map((item) => (item.id === res.data!.id ? res.data! : item)),
       selectedRouteId: s.selectedRouteId === routeId ? null : s.selectedRouteId
@@ -161,21 +176,30 @@ export const useMockServerStore = create<MockServerState>((set, get) => ({
 
   async startServer(id) {
     const res = await window.electronAPI.mockServer.start(id)
-    if (!res.success) return false
+    if (!res.success) {
+      set({ error: res.error ?? null })
+      return false
+    }
     await get().refreshStatuses()
     return true
   },
 
   async stopServer(id) {
     const res = await window.electronAPI.mockServer.stop(id)
-    if (!res.success) return false
+    if (!res.success) {
+      set({ error: res.error ?? null })
+      return false
+    }
     await get().refreshStatuses()
     return true
   },
 
   async restartServer(id) {
     const res = await window.electronAPI.mockServer.restart(id)
-    if (!res.success) return false
+    if (!res.success) {
+      set({ error: res.error ?? null })
+      return false
+    }
     await get().refreshStatuses()
     return true
   },

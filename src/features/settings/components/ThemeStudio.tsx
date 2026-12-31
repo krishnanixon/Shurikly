@@ -28,10 +28,8 @@ import {
   useUIStore,
   VISUAL_THEME_META,
   LAYOUT_STYLE_META,
-  NAV_CHROME_STYLE_META,
   type VisualTheme,
   type LayoutStyle,
-  type NavChromeStyle
 } from '@/shared/stores/ui.store'
 import {
   ACCENT_SWATCHES,
@@ -69,13 +67,6 @@ const LAYOUT_STYLES = (
   Object.entries(LAYOUT_STYLE_META) as [LayoutStyle, (typeof LAYOUT_STYLE_META)[LayoutStyle]][]
 ).map(([value, meta]) => ({ value, label: meta.label }))
 
-const NAV_CHROME_STYLES = (
-  Object.entries(NAV_CHROME_STYLE_META) as [
-    NavChromeStyle,
-    (typeof NAV_CHROME_STYLE_META)[NavChromeStyle]
-  ][]
-).map(([value, meta]) => ({ value, label: meta.label }))
-
 const FONT_CHOICES = (
   Object.entries(FONT_STACKS) as [FontChoice, (typeof FONT_STACKS)[FontChoice]][]
 ).map(([value, meta]) => ({ value, label: meta.label }))
@@ -93,8 +84,6 @@ export function ThemeStudio() {
     setVisualTheme,
     layoutStyle,
     setLayoutStyle,
-    navChromeStyle,
-    setNavChromeStyle,
     themeCustomization: custom,
     setThemeCustomization,
     resetThemeCustomization,
@@ -335,17 +324,6 @@ export function ThemeStudio() {
             value={layoutStyle}
             options={LAYOUT_STYLES}
             onChange={setLayoutStyle}
-          />
-        </SettingsRow>
-        <SettingsRow
-          label="Navigation"
-          description={NAV_CHROME_STYLE_META[navChromeStyle]?.description}
-        >
-          <SegmentedControl
-            ariaLabel="Navigation"
-            value={navChromeStyle}
-            options={NAV_CHROME_STYLES}
-            onChange={setNavChromeStyle}
           />
         </SettingsRow>
         <SliderRow

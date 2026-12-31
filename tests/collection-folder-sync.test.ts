@@ -244,6 +244,44 @@ describe('collection folder live sync', () => {
       expect(status().conflict).toBeUndefined()
     })
 
+    it('saves again once a missing collection file is back', async () => {
+      const text = onDisk()
+      rmSync(collectionFile)
+      await pushDiskChange(work)
+      expect(status().fatal).toBeTruthy()
+      useApiStudioStore.getState().renameCollection(id, 'Edited meanwhile')
+      writeFileSync(collectionFile, text)
+      await pushDiskChange(work)
+      expect(status().fatal).toBeUndefined()
+      await vi.waitFor(() => expect(onDisk()).toContain('Edited meanwhile'), { timeout: 3000 })
+      expect(local().name).toBe('Edited meanwhile')
+    })
+
+    it('asks before opening a folder over a changed copy', async () => {
+      sync.unlinkCollectionFolder(id)
+      useApiStudioStore.getState().renameCollection(id, 'Edited here')
+      expect(await sync.openFolderAsCollection()).toBe(id)
+      expect(status().conflict).toBe(true)
+      expect(local()).toMatchObject({ name: 'Edited here', folder: { path: work } })
+      expect(onDisk()).toContain('Original')
+      sync.resolveConflict(id, 'disk')
+      expect(local().name).toBe('Original')
+    })
+
+    it('keeps per-request network settings and switched-off form rows through folder edits', async () => {
+      const network = { verifySsl: false }
+      const urlEncodedRows = [{ id: 'x', key: 'off', value: '1', enabled: false }]
+      useApiStudioStore.setState((s) => ({
+        collections: s.collections.map((c) =>
+          c.id === id ? { ...c, requests: c.requests.map((r) => ({ ...r, network, body: { ...r.body, urlEncodedRows } })) } : c
+        )
+      }))
+      const file = join(work, 'ping.request.yaml')
+      writeFileSync(file, readFileSync(file, 'utf8').replace('/ping', '/pong'))
+      await pushDiskChange(work)
+      expect(local().requests[0]).toMatchObject({ url: '/pong', network, body: { urlEncodedRows } })
+    })
+
     it('keeps saving while a broken file sits in the folder', async () => {
       writeFileSync(join(work, 'broken.request.yaml'), 'name: [oops\n')
       await pushDiskChange(work)

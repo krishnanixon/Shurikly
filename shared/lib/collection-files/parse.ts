@@ -277,6 +277,9 @@ function mergeRequest(parsed: ApiRequest, previous: ApiRequest | undefined): Api
     body: { ...parsed.body, formData: mergeFormData(parsed.body.formData, previous.body?.formData) },
     auth: mergeAuth(parsed.auth, previous.auth) ?? parsed.auth
   }
+  // Kept on this machine only: neither is written to the folder.
+  if (previous.network) merged.network = previous.network
+  if (previous.body?.urlEncodedRows) merged.body.urlEncodedRows = previous.body.urlEncodedRows
   if (!merged.pathParams) delete merged.pathParams
   if (!merged.body.formData) delete merged.body.formData
   if (merged.body.binary && previous.body?.binary) {

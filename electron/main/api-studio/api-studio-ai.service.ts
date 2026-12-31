@@ -49,8 +49,18 @@ function compactRequest(request: ApiRequest) {
       .map((p) => ({ key: p.key, value: p.value })),
     body: {
       type: safe.body.type,
-      content: safe.body.content.slice(0, 4000)
+      content: safe.body.content.slice(0, 4000),
+      ...(safe.body.type === 'form-data'
+        ? {
+            fields: (safe.body.formData ?? [])
+              .filter((f) => f.enabled && f.key.trim())
+              .map((f) => ({ key: f.key, type: f.type, value: f.type === 'file' ? f.fileName : f.value }))
+          }
+        : {})
     },
+    ...(safe.requestType === 'graphql' && safe.graphql
+      ? { graphql: { query: safe.graphql.query.slice(0, 4000), variables: safe.graphql.variables.slice(0, 2000) } }
+      : {}),
     auth: { type: safe.auth.type, apiKeyLocation: safe.auth.apiKeyLocation, apiKeyName: safe.auth.apiKeyName },
     description: safe.description ?? ''
   }
@@ -298,7 +308,7 @@ ${input.response ? `Last response: ${input.response.status} ${input.response.sta
       {
         temperature: 0.35,
         maxTokens: 1536,
-        requestType: 'API_GENERATION',
+        requestType: 'CODE_REVIEW',
         meta: { projectId: input.projectId ?? undefined, feature: 'api-studio-review' }
       }
     )
@@ -374,7 +384,7 @@ Explain what this response means, whether it indicates success or failure, and c
         {
           temperature: 0.4,
           maxTokens: 2048,
-          requestType: 'API_GENERATION',
+          requestType: 'SUMMARIZATION',
           meta: { projectId: input.projectId ?? undefined, feature: 'api-studio-explain' }
         }
       )
@@ -470,7 +480,7 @@ Write a concise description/notes for this request.`
         {
           temperature: 0.35,
           maxTokens: 512,
-          requestType: 'API_GENERATION',
+          requestType: 'SUMMARIZATION',
           meta: { projectId: input.projectId ?? undefined, feature: 'api-studio-describe' }
         }
       )

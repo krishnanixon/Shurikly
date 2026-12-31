@@ -13,7 +13,7 @@ import { TERMS_VERSION } from '@shared/constants/terms'
 import { aiManager } from '../ai'
 import { logger } from '../infra/logger.service'
 import { bugReportService } from '../infra/bug-report.service'
-import { assistantReply } from '../ai/assistant'
+import { assistantReply, cancelAssistantReply } from '../ai/assistant'
 import { workspaceStore } from '../infra/workspace-store'
 import { registerApiStudioHandlers } from './api-studio.handlers'
 import { registerMockServerHandlers } from './mock-server.handlers'
@@ -238,6 +238,11 @@ export function registerIpcHandlers(getMainWindow: () => BrowserWindow | null): 
     } catch (e) {
       return failure(e instanceof Error ? e.message : 'The assistant could not answer')
     }
+  })
+
+  ipcMain.handle(IPC_CHANNELS.AI_CHAT_CANCEL, () => {
+    cancelAssistantReply()
+    return success()
   })
 
   ipcMain.handle(IPC_CHANNELS.AI_METRICS, () => {

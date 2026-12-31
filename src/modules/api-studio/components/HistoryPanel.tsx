@@ -89,7 +89,7 @@ export function HistoryPanel({ embedded = false }: { embedded?: boolean }) {
                 <button
                   onClick={() => rerun(entry.id)}
                   title="Re-run request"
-                  className="hidden h-6 w-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-background group-hover:flex"
+                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-background opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                 </button>

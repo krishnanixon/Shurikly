@@ -1,7 +1,7 @@
 import { v4 as uuidv4 } from 'uuid'
 import type { ApiCollection, ApiFolder, ApiRequest, HttpMethod, KeyValuePair, RequestAuth, RequestBodyType } from '../types/api.types'
-import { splitQuery } from '@shared/lib/importers/common'
-import { createDefaultAuth, createDefaultBody, createEmptyKeyValue, parseUrlEncoded, syncPathParams } from './requestBuilder'
+import { splitQuery, urlEncodedBody } from '@shared/lib/importers/common'
+import { createDefaultAuth, createDefaultBody, createEmptyKeyValue, syncPathParams, urlEncodedRows } from './requestBuilder'
 import { createInheritAuth, mergeInheritedHeaders } from './inheritance'
 
 interface PostmanHeader {
@@ -210,15 +210,7 @@ function parsePostmanBody(body: PostmanBody | undefined, name: string, warnings:
     return { type, content: body.raw ?? '' }
   }
   if (body.mode === 'urlencoded') {
-    const rows = body.urlencoded ?? []
-    // Form rows are stored as text lines, which have no off switch.
-    const off = rows.filter((e) => e.disabled).map((e) => e.key)
-    if (off.length) warnings.push(`"${name}": disabled form fields were left out (${off.join(', ')})`)
-    const content = rows
-      .filter((e) => !e.disabled)
-      .map((e) => `${e.key}=${e.value}`)
-      .join('\n')
-    return { type: 'x-www-form-urlencoded', content }
+    return urlEncodedBody((body.urlencoded ?? []).map((e) => ({ key: e.key, value: e.value, enabled: !e.disabled })))
   }
   if (body.mode === 'formdata') {
     return {
@@ -526,9 +518,9 @@ export function exportToPostmanCollection(collection: ApiCollection, variables: 
     } else if (request.body.type === 'x-www-form-urlencoded') {
       body = {
         mode: 'urlencoded',
-        urlencoded: parseUrlEncoded(request.body.content)
+        urlencoded: urlEncodedRows(request.body)
           .filter((p) => p.key.trim())
-          .map((p) => ({ key: p.key, value: p.value }))
+          .map((p) => ({ key: p.key, value: p.value, ...(p.enabled ? {} : { disabled: true }) }))
       }
     } else if (request.body.type === 'binary') {
       body = { mode: 'file', file: { src: request.body.binary?.fileName ?? '' } }

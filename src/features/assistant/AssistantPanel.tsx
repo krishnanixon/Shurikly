@@ -110,7 +110,7 @@ function CollectionSelect() {
   return (
     <select
       aria-label="Collection to ask about"
-      title="The collection, its documents and the open request’s last response are sent with each question. Environment values are never sent."
+      title="The collection, its documents and the open request’s last response are sent with each question. Saved environment values are replaced with their names."
       className={CHIP_SELECT}
       value={chosen ? collectionId : ''}
       onChange={(e) => setCollectionId(e.target.value)}
@@ -421,7 +421,7 @@ function EmptyState() {
       <div>
         <p className="text-sm font-medium">{name ? `Ask about ${name}` : 'Ask about your APIs'}</p>
         <p className="mt-1 text-xs text-muted-foreground">
-          {name ? 'Answers use its requests and attached documents.' : 'Pick a collection below to ask about its APIs and documents.'} Environment values are never sent.
+          {name ? 'Answers use its requests and attached documents.' : 'Pick a collection below to ask about its APIs and documents.'} Saved environment values are replaced with their names.
         </p>
       </div>
       <div className="grid w-full max-w-md grid-cols-2 gap-1.5">

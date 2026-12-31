@@ -87,6 +87,8 @@ export function AISettings() {
   const [showKey, setShowKey] = useState(false)
   const [baseUrlInput, setBaseUrlInput] = useState('')
   const [testing, setTesting] = useState(false)
+  /** What is being typed; limits apply on leaving the field. */
+  const [maxTokensDraft, setMaxTokensDraft] = useState<string | null>(null)
 
   useEffect(() => {
     void loadStatus()
@@ -105,18 +107,16 @@ export function AISettings() {
   const openaiModels = openai?.models ?? []
 
   const model = settings?.aiModel ?? config?.openai.model ?? 'gpt-4o-mini'
-  const temperature = settings?.temperature ?? config?.openai.temperature ?? 0.7
   const maxTokens = settings?.maxTokens ?? config?.openai.maxTokens ?? 4096
 
   const syncDefaults = useCallback(
-    async (patch: { aiModel?: string; temperature?: number; maxTokens?: number }) => {
+    async (patch: { aiModel?: string; maxTokens?: number }) => {
       if (settings) {
         await updateSettings({ ...settings, ...patch })
       }
       await setConfig({
         openai: {
           ...(patch.aiModel !== undefined ? { model: patch.aiModel } : {}),
-          ...(patch.temperature !== undefined ? { temperature: patch.temperature } : {}),
           ...(patch.maxTokens !== undefined ? { maxTokens: patch.maxTokens } : {})
         }
       })
@@ -250,7 +250,7 @@ export function AISettings() {
       <Card className="p-5">
         <h4 className="text-sm font-semibold">Defaults</h4>
         <p className="mt-1 text-[11px] text-muted-foreground">
-          Used for chat, documents, and flows. Changes save automatically.
+          Used for OpenAI and as the limit for every AI call. Changes save automatically.
         </p>
         <div className="mt-4 space-y-4">
           <Field label="OpenAI model">
@@ -276,28 +276,18 @@ export function AISettings() {
             )}
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label={`Temperature · ${temperature.toFixed(1)}`}>
-              <input
-                type="range"
-                min="0"
-                max="2"
-                step="0.1"
-                value={temperature}
-                onChange={(e) => void syncDefaults({ temperature: parseFloat(e.target.value) })}
-                className="w-full accent-primary"
-              />
-            </Field>
             <Field label="Max tokens (connection cap)">
               <Input
                 type="number"
                 min={256}
                 max={8192}
-                value={maxTokens}
-                onChange={(e) =>
-                  void syncDefaults({
-                    maxTokens: Math.min(8192, Math.max(256, parseInt(e.target.value) || 4096))
-                  })
-                }
+                value={maxTokensDraft ?? maxTokens}
+                onChange={(e) => setMaxTokensDraft(e.target.value)}
+                onBlur={() => {
+                  const typed = parseInt(maxTokensDraft ?? '')
+                  if (typed) void syncDefaults({ maxTokens: Math.min(8192, Math.max(256, typed)) })
+                  setMaxTokensDraft(null)
+                }}
               />
               <p className="mt-1.5 text-[11px] text-muted-foreground">
                 Applied to every AI call, including document generation. The model cannot request
@@ -311,7 +301,7 @@ export function AISettings() {
       <Card className="p-5">
         <div className="flex items-center gap-2">
           <Zap className="h-4 w-4 text-primary" />
-          <h4 className="text-sm font-semibold">Fallback & cache</h4>
+          <h4 className="text-sm font-semibold">Fallback</h4>
         </div>
         <div className="mt-4 divide-y divide-border/60">
           <ToggleRow
@@ -334,13 +324,6 @@ export function AISettings() {
               ))}
             </select>
           </Field>
-          <ToggleRow
-            label="Prompt cache"
-            description="Reuse recent identical prompts for titles and summaries."
-            checked={config?.promptCacheEnabled ?? true}
-            onChange={(v) => setConfig({ promptCacheEnabled: v })}
-            className="pt-3"
-          />
         </div>
       </Card>
 
@@ -350,12 +333,12 @@ export function AISettings() {
           <h4 className="text-sm font-semibold">API credit protection</h4>
         </div>
         <p className="mt-1 text-[11px] text-muted-foreground">
-          Enforced at connection time so document generation and other AI calls cannot overspend.
+          Applies to every AI call that goes to a cloud provider.
         </p>
         <div className="mt-4 divide-y divide-border/60">
           <ToggleRow
             label="Credit guard"
-            description="Cap max tokens, block duplicate document generates, and skip a second paid API call after a failure."
+            description="Cap max tokens and never repeat a paid API call after a failure."
             checked={config?.creditGuardEnabled ?? true}
             onChange={(v) => setConfig({ creditGuardEnabled: v })}
           />
@@ -370,7 +353,7 @@ export function AISettings() {
         <div className="mt-4">
           <Field
             label="Daily token budget"
-            hint="0 means unlimited. Document generation stops when today's recorded tokens would exceed this."
+            hint="0 means unlimited. AI calls to cloud providers stop when today's tokens would exceed this. Local models don't count."
           >
             <Input
               type="number"

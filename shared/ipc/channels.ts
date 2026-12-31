@@ -25,6 +25,7 @@ export const IPC_CHANNELS = {
   AI_TEST_CONNECTION: 'ai:test-connection',
   AI_LIST_MODELS: 'ai:list-models',
   AI_METRICS: 'ai:metrics',
+  AI_CHAT_CANCEL: 'ai:chat-cancel',
   AI_CHAT: 'ai:chat',
   USAGE_SUMMARY: 'usage:summary',
   USAGE_CLEAR: 'usage:clear',

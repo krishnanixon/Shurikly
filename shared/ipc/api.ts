@@ -146,6 +146,7 @@ export interface ElectronAPI {
     getMetrics: () => Promise<IpcResult<AIProviderMetric[]>>
     /** One assistant reply to the conversation. Secrets and environment values are removed before sending. */
     chat: (messages: AssistantMessage[], reference?: string) => Promise<IpcResult<AssistantReply>>
+    cancelChat: () => Promise<IpcResult>
   }
   usage: {
     getSummary: () => Promise<IpcResult<ApiUsageSummary>>

@@ -45,8 +45,7 @@ export function claudeArgs(system: string, model?: string): string[] {
 }
 
 /** Apps opened from the Dock or Start menu don't inherit the shell's PATH, so look in the usual places too. */
-function findClaude(): string | null {
-  const name = process.platform === 'win32' ? 'claude.exe' : 'claude'
+function findClaude(name = process.platform === 'win32' ? 'claude.exe' : 'claude'): string | null {
   const dirs = [
     join(homedir(), '.local', 'bin'),
     join(homedir(), '.claude', 'local'),
@@ -57,22 +56,32 @@ function findClaude(): string | null {
   return dirs.filter(Boolean).map((dir) => join(dir, name)).find((file) => existsSync(file)) ?? null
 }
 
+function notFound(): string {
+  // An npm install on Windows is a script, which can't be started without a shell.
+  return process.platform === 'win32' && findClaude('claude.cmd')
+    ? 'Claude Code was installed with npm, which Shurikly cannot start on Windows. Run `claude install` to get the native version.'
+    : 'Claude Code is not installed. Install it, then run `claude` once to sign in.'
+}
+
 let workDir: string | null = null
 
 function run(args: string[], input: string, signal?: AbortSignal, timeoutMs = TIMEOUT_MS): Promise<string> {
   const binary = findClaude()
-  if (!binary) return Promise.reject(new Error('Claude Code is not installed. Install it, then run `claude` once to sign in.'))
+  if (!binary) return Promise.reject(new Error(notFound()))
   if (!workDir || !existsSync(workDir)) workDir = mkdtempSync(join(tmpdir(), 'shurikly-ai-'))
   return new Promise((resolve, reject) => {
     const child = spawn(binary, args, { cwd: workDir!, env: claudeEnv(), signal, timeout: timeoutMs, windowsHide: true })
     let out = ''
     let err = ''
-    child.stdout.on('data', (chunk: Buffer) => {
-      out += chunk.toString('utf8')
+    // Decodes characters that are split across chunks.
+    child.stdout.setEncoding('utf8')
+    child.stderr.setEncoding('utf8')
+    child.stdout.on('data', (chunk: string) => {
+      out += chunk
       if (out.length > MAX_OUTPUT_BYTES) child.kill()
     })
-    child.stderr.on('data', (chunk: Buffer) => {
-      err = (err + chunk.toString('utf8')).slice(-2000)
+    child.stderr.on('data', (chunk: string) => {
+      err = (err + chunk).slice(-2000)
     })
     child.on('error', reject)
     child.on('close', (code, killedBy) => {
@@ -129,10 +138,6 @@ class ClaudeCodeProvider implements AIProvider {
     })
     const fenced = options.json ? reply.result.trim().match(/^```(?:json)?\s*([\s\S]*?)```$/) : null
     return { text: fenced ? fenced[1].trim() : reply.result, model, promptTokens, completionTokens, totalTokens: promptTokens + completionTokens }
-  }
-
-  async *streamChat(messages: AIChatMessage[], options: AIGenerateOptions): AsyncGenerator<string> {
-    yield (await this.chat(messages, options)).text
   }
 
   async listModels(): Promise<AIModelOption[]> {

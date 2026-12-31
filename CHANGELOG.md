@@ -4,6 +4,32 @@ All notable product changes and behavior changes are recorded here.
 
 ## Unreleased
 
+- Removed: the **Prompt cache** setting, which had no effect.
+- Fixed: credit protection also turns off the OpenAI client's own retries, and the daily budget
+  counts cloud tokens only, per local day.
+- Fixed: AI Engineer keeps its baseline tests when the AI call fails and says why AI tests are
+  missing. Every failed test shows its own explanation, based on the response body.
+- Fixed: long questions fit the local model's context, and the reply says when reference material
+  was shortened.
+- Fixed: **Stop** in the assistant cancels the AI call instead of only hiding the answer, and no
+  backup provider is started.
+- Fixed: **Hybrid** mode really uses the local model for light work: short questions, explanations,
+  notes and reviews.
+- Removed: the **Navigation** and **Temperature** settings, which had no effect. Diagnostics links
+  to the full change log instead of a fixed 1.0.0 list.
+- Fixed: **Max tokens** can be typed normally; limits apply when you leave the field.
+- Fixed: the delete, copy and edit buttons that appear on hover can be reached with the keyboard.
+- Fixed: the Cookies view no longer reads a cookie out of an expiry date.
+- Fixed: a running mock server can be renamed, leaving a field unchanged no longer saves, and failed
+  actions say why (a busy port, for example). **Copy cURL** works while the server is stopped.
+- Changed: code snippets say when auth, form data or a file is not included, and keep
+  `{{variables}}` readable.
+- Fixed: saving an open tab after deleting its folder no longer hides the request.
+- Fixed: requests opened from history keep their collection, so inherited auth and headers apply.
+- Fixed: the URL-encoded body table keeps switched-off rows, and **Add row** and typing work.
+  Imports and Postman exports keep switched-off rows too.
+- Fixed: folder saving starts again once a missing or broken collection file is back, and opening a
+  folder asks before replacing a different copy in your workspace.
 - Fixed: AI **Fix**, **Complete** and **Extract variables** replaced real tokens and passwords with
   placeholders such as `YOUR_TOKEN`, removed disabled rows and path values, and could empty a form body.
   Values the AI is not shown are now kept, and an empty AI reply shows an error instead of replacing the

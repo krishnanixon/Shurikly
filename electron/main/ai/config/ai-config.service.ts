@@ -36,7 +36,6 @@ export const DEFAULT_AI_CONFIG: AIProviderConfig = {
   claudeCode: { model: 'default' },
   secondaryProvider: null,
   fallbackEnabled: true,
-  promptCacheEnabled: true,
   creditGuardEnabled: true,
   dailyTokenBudget: 0,
   allowPaidFallback: false

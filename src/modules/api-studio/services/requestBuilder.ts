@@ -160,11 +160,12 @@ export function applyPathParams(url: string, pathParams: KeyValuePair[]): string
 
 export function parseUrlEncoded(content: string): KeyValuePair[] {
   const lines = content.split('\n').filter((l) => l.trim())
-  if (lines.length === 0) return [createEmptyKeyValue()]
-  return lines.map((line) => {
+  if (lines.length === 0) return [{ ...createEmptyKeyValue(), id: 'line-0' }]
+  return lines.map((line, index) => {
     const idx = line.indexOf('=')
     return {
-      id: uuidv4(),
+      // Stable, so typing in a row doesn't replace its input.
+      id: `line-${index}`,
       key: idx === -1 ? line : line.slice(0, idx),
       value: idx === -1 ? '' : line.slice(idx + 1),
       enabled: true
@@ -177,6 +178,19 @@ export function stringifyUrlEncoded(pairs: KeyValuePair[]): string {
     .filter((p) => p.enabled && p.key.trim())
     .map((p) => `${p.key}=${p.value}`)
     .join('\n')
+}
+
+/** Rows for the URL-encoded table: the edited ones while they still match what is sent. */
+export function urlEncodedRows(body: RequestBody): KeyValuePair[] {
+  const rows = body.urlEncodedRows
+  return rows?.length && stringifyUrlEncoded(rows) === body.content ? rows : parseUrlEncoded(body.content)
+}
+
+export function withUrlEncodedRows(body: RequestBody, rows: KeyValuePair[]): RequestBody {
+  // A row is stored as one `key=value` line.
+  const oneLine = (text: string) => text.replace(/[\r\n]+/g, ' ')
+  const urlEncodedRows = rows.map((row) => ({ ...row, key: oneLine(row.key), value: oneLine(row.value) }))
+  return { ...body, urlEncodedRows, content: stringifyUrlEncoded(urlEncodedRows) }
 }
 
 export function isValidUrl(url: string): boolean {

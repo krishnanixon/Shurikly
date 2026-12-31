@@ -6,7 +6,7 @@ import { aiEngineerRepository } from './ai-engineer.repository'
 export class FailureAnalysisService {
   async analyzeFailure(input: AnalyzeAiFailureInput): Promise<AiFailureAnalysis> {
     const config = aiEngineerRepository.getConfig()
-    const evidenceBody = input.result.evidence.find((e) => e.kind === 'response')?.value ?? ''
+    const evidenceBody = input.result.evidence.find((e) => e.label === 'Body')?.value ?? ''
 
     let analysis: AiFailureAnalysis = {
       testId: input.testId,

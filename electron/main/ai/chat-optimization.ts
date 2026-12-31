@@ -30,6 +30,18 @@ export function trimMessagesForLocalModel(messages: AIChatMessage[]): AIChatMess
     nonSystem = nonSystem.slice(1)
   }
 
+  // One long message (a question with reference material before it): keep its start and the question.
+  const over = totalChars([...cappedSystem, ...nonSystem]) - LOCAL_MAX_TOTAL_CHARS
+  if (over > 0 && nonSystem.length === 1) {
+    const { content } = nonSystem[0]
+    const kept = Math.max(4_000, content.length - over)
+    const tail = Math.min(3_000, Math.floor(kept / 2))
+    nonSystem = [{
+      ...nonSystem[0],
+      content: `${content.slice(0, kept - tail)}\n\n[part of the reference was left out to fit the local model]\n\n${content.slice(-tail)}`
+    }]
+  }
+
   return [...cappedSystem, ...nonSystem]
 }
 

@@ -5,7 +5,6 @@ import { usageRepository } from '../repositories/usage.repository'
 import type { AIGenerateOptions } from './types'
 
 let reservedTokens = 0
-const generatingProjects = new Set<string>()
 
 export class CreditBudgetError extends Error {
   constructor(message: string) {
@@ -32,7 +31,7 @@ export async function acquireTokenReservation(
 
   const budget = config.dailyTokenBudget
   if (budget > 0) {
-    const used = await usageRepository.getTodayTokenTotal()
+    const used = await usageRepository.getTodayCloudTokens()
     if (used + reservedTokens + amount > budget) {
       throw new CreditBudgetError(
         `Daily API token budget reached (${used.toLocaleString()} of ${budget.toLocaleString()} tokens used). ` +
@@ -48,16 +47,7 @@ export function releaseTokenReservation(amount: number): void {
   reservedTokens = Math.max(0, reservedTokens - Math.max(0, amount))
 }
 
-export function acquireGenerateLock(projectId: string): void {
-  const key = projectId || '_global'
-  if (generatingProjects.has(key)) {
-    throw new CreditBudgetError(
-      'A document is already generating for this project. Wait for it to finish to avoid duplicate API charges.'
-    )
-  }
-  generatingProjects.add(key)
-}
-
-export function releaseGenerateLock(projectId: string): void {
-  generatingProjects.delete(projectId || '_global')
+/** The OpenAI SDK repeats a failed call twice by default; credit protection promises not to. */
+export function sdkRetries(config: AIProviderConfig): number | undefined {
+  return config.creditGuardEnabled ? 0 : undefined
 }

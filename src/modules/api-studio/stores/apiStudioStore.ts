@@ -644,6 +644,12 @@ export const useApiStudioStore = create<ApiStudioState>()(
               ),
               updatedAt: new Date().toISOString()
             }
+          }),
+          // Saving a tab that still pointed at the folder would hide its request from the sidebar.
+          tabs: state.tabs.map((t) => {
+            const folders = state.collections.find((c) => c.id === collectionId)?.folders ?? []
+            const gone = t.collectionId === collectionId && t.request.folderId && getDescendantFolderIds(folders, folderId).has(t.request.folderId)
+            return gone ? { ...t, request: { ...t.request, folderId: null } } : t
           })
         }))
       },
@@ -830,8 +836,10 @@ export const useApiStudioStore = create<ApiStudioState>()(
       },
 
       openHistoryEntry: (entry) => {
-        const request = { ...entry.request, id: uuidv4(), name: `${entry.request.name} (history)` }
-        const tab = createTabState(request)
+        const collection = findCollection(get().collections, entry.collectionId)
+        const folderId = collection?.folders.some((f) => f.id === entry.request.folderId) ? entry.request.folderId : null
+        const request = { ...entry.request, id: uuidv4(), name: `${entry.request.name} (history)`, folderId }
+        const tab = createTabState(request, collection?.id)
         set((state) => ({ tabs: [...state.tabs, tab], activeTabId: tab.id }))
       },
 
@@ -1049,6 +1057,7 @@ export const useApiStudioStore = create<ApiStudioState>()(
 
         const historyEntry: ApiHistoryEntry = {
           id: uuidv4(),
+          collectionId: tab.collectionId,
           timestamp: new Date().toISOString(),
           request: redactRequest(tab.request),
           response: {

@@ -74,66 +74,6 @@ export class AnthropicProvider implements AIProvider {
     return { text, model, promptTokens, completionTokens, totalTokens: promptTokens + completionTokens }
   }
 
-  async *streamChat(messages: AIChatMessage[], options: AIGenerateOptions): AsyncGenerator<string> {
-    const model = options.model || DEFAULT_ANTHROPIC_MODEL
-    const res = await fetch(ANTHROPIC_URL, {
-      method: 'POST',
-      headers: this.headers(),
-      body: JSON.stringify(this.body(messages, options, true)),
-      signal: options.signal
-    })
-    if (!res.ok || !res.body) throw new Error(await readError(res, 'Anthropic stream failed'))
-    const reader = res.body.getReader()
-    const decoder = new TextDecoder()
-    let buffer = ''
-    let promptTokens = 0
-    let completionTokens = 0
-    try {
-      while (true) {
-        const { done, value } = await reader.read()
-        if (done) break
-        buffer += decoder.decode(value, { stream: true })
-        const lines = buffer.split('\n')
-        buffer = lines.pop() ?? ''
-        for (const line of lines) {
-          const trimmed = line.trim()
-          if (!trimmed.startsWith('data:')) continue
-          const payload = trimmed.slice(5).trim()
-          if (!payload || payload === '[DONE]') continue
-          try {
-            const event = JSON.parse(payload) as {
-              type?: string
-              delta?: { type?: string; text?: string }
-              usage?: { input_tokens?: number; output_tokens?: number }
-              message?: { usage?: { input_tokens?: number; output_tokens?: number } }
-            }
-            if (event.type === 'content_block_delta' && event.delta?.text) yield event.delta.text
-            const usage = event.usage ?? event.message?.usage
-            if (usage?.input_tokens) promptTokens = usage.input_tokens
-            if (usage?.output_tokens) completionTokens = usage.output_tokens
-          } catch {
-            // ignore malformed SSE lines
-          }
-        }
-      }
-    } finally {
-      reader.releaseLock()
-      recordUsage({
-        feature: options.meta?.feature ?? 'chat',
-        projectId: options.meta?.projectId,
-        model,
-        usage:
-          promptTokens || completionTokens
-            ? {
-                prompt_tokens: promptTokens,
-                completion_tokens: completionTokens,
-                total_tokens: promptTokens + completionTokens
-              }
-            : null
-      })
-    }
-  }
-
   async listModels(): Promise<AIModelOption[]> {
     return ANTHROPIC_MODEL_CATALOG.map((m) => ({
       id: m.value,

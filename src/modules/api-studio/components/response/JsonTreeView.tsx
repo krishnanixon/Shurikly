@@ -87,7 +87,7 @@ function NodeActions({ segments, value, ctx }: { segments: JsonPathSegment[]; va
     fn()
   }
   return (
-    <span className="ml-2 hidden shrink-0 items-center gap-0.5 group-hover/node:inline-flex">
+    <span className="ml-2 inline-flex shrink-0 items-center gap-0.5 opacity-0 focus-within:opacity-100 group-hover/node:opacity-100">
       <button
         type="button"
         className="rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"

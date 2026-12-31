@@ -13,6 +13,8 @@ import {
 import { apiKeyService } from '../../infra/api-key.service'
 import { recordUsage, type OpenAiUsage } from '../../infra/usage-tracker.service'
 import { logger } from '../../infra/logger.service'
+import { aiConfigService } from '../config/ai-config.service'
+import { sdkRetries } from '../credit-guard'
 import type { AIChatMessage, AIChatResult, AIGenerateOptions, AIProvider, ProviderHealth } from '../types'
 
 /**
@@ -29,7 +31,7 @@ export class OpenAIProvider implements AIProvider {
     if (!apiKey) {
       throw new Error('OpenAI API key not configured. Add it in App Settings → AI.')
     }
-    return new OpenAI({ apiKey })
+    return new OpenAI({ apiKey, maxRetries: sdkRetries(aiConfigService.get()) })
   }
 
   isConfigured(): boolean {
@@ -84,39 +86,6 @@ export class OpenAIProvider implements AIProvider {
     }
   }
 
-  async *streamChat(messages: AIChatMessage[], options: AIGenerateOptions): AsyncGenerator<string> {
-    const client = this.getClient()
-    const model = options.model || DEFAULT_AI_MODEL
-    const body = this.buildBody(messages, options, true)
-    const signal = options.signal
-    let usage: OpenAiUsage | null = null
-
-    try {
-      const stream = await client.chat.completions.create(
-        body as unknown as ChatCompletionCreateParamsStreaming,
-        signal ? { signal } : undefined
-      )
-      for await (const chunk of stream) {
-        if (chunk.usage) usage = chunk.usage
-        if (signal?.aborted) break
-        const content = chunk.choices[0]?.delta?.content
-        if (content) yield content
-      }
-    } catch (error) {
-      if (signal?.aborted) return
-      const message = error instanceof Error ? error.message : 'Unknown OpenAI error'
-      logger.error(`OpenAI stream error: ${message}`, 'OpenAIProvider')
-      throw new Error(message)
-    } finally {
-      recordUsage({
-        feature: options.meta?.feature ?? 'chat',
-        projectId: options.meta?.projectId,
-        model,
-        usage
-      })
-    }
-  }
-
   async listModels(): Promise<AIModelOption[]> {
     return AI_MODEL_CATALOG.map((m) => ({
       id: m.value,
@@ -151,20 +120,6 @@ export class OpenAIProvider implements AIProvider {
     }
   }
 
-  async embeddings(
-    input: string[],
-    model = 'text-embedding-3-small',
-    dimensions?: number
-  ): Promise<number[][]> {
-    const client = this.getClient()
-    const body: { model: string; input: string[]; dimensions?: number } = { model, input }
-    // text-embedding-3-* supports Matryoshka dimensions so we can match LiteChroma collections.
-    if (typeof dimensions === 'number' && dimensions > 0 && model.startsWith('text-embedding-3')) {
-      body.dimensions = dimensions
-    }
-    const response = await client.embeddings.create(body)
-    return response.data.map((d) => d.embedding)
-  }
 }
 
 export const openAIProvider = new OpenAIProvider()
