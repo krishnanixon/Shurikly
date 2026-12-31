@@ -54,10 +54,6 @@ export class AnalysisService {
     return aiEngineerRepository.saveAnalysis(record)
   }
 
-  getAnalysis(id: string): ApiAnalysisRecord | undefined {
-    return aiEngineerRepository.getAnalysis(id)
-  }
-
   listAnalyses(): ApiAnalysisRecord[] {
     return aiEngineerRepository.listAnalyses()
   }

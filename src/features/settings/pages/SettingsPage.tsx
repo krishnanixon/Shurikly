@@ -8,10 +8,6 @@ import { useSettingsStore } from '@/shared/stores/settings.store'
 import { FadeIn } from '@/shared/components/motion/PageTransition'
 import { cn } from '@/shared/lib/utils'
 
-export function SettingsPage() {
-  return <SettingsPageContent global />
-}
-
 export function SettingsPageContent({ global }: { global?: boolean }) {
   const { loadSettings } = useSettingsStore()
   const [searchParams, setSearchParams] = useSearchParams()

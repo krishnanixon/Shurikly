@@ -150,7 +150,4 @@ export class MockRouteTable {
     return methods
   }
 
-  allMethods(): MockHttpMethod[] {
-    return [...this.byMethod.keys()]
-  }
 }

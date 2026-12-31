@@ -5,15 +5,7 @@ import { logger } from '../infra/logger.service'
 import { assertMcpPort } from '../mcp/config'
 import { mcpManager } from '../mcp/mcp-manager'
 import { mcpToolBridge } from '../mcp/tool-bridge'
-
-function success<T>(data?: T): { success: true; data?: T } {
-  return { success: true, data }
-}
-
-function failure(error: string): { success: false; error: string } {
-  logger.error(error, 'MCP')
-  return { success: false, error }
-}
+import { failure, success } from './result'
 
 export function registerMcpHandlers(getMainWindow: () => BrowserWindow | null): void {
   mcpToolBridge.attach(getMainWindow)

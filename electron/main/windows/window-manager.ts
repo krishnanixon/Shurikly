@@ -12,10 +12,6 @@ export function getMainWindow(): BrowserWindow | null {
   return mainWindow && !mainWindow.isDestroyed() ? mainWindow : null
 }
 
-export function windowFromEvent(event: Electron.IpcMainInvokeEvent): BrowserWindow | null {
-  return BrowserWindow.fromWebContents(event.sender) ?? getMainWindow()
-}
-
 export function showMainWindow(): BrowserWindow {
   const win = getMainWindow() ?? createMainWindow()
   if (win.isMinimized()) win.restore()

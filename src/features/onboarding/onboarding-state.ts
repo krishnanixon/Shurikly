@@ -53,10 +53,6 @@ export function resolveOnboardingPhase(record: OnboardingRecord): OnboardingPhas
   return 'complete'
 }
 
-export async function loadOnboardingPhase(): Promise<OnboardingPhase> {
-  return resolveOnboardingPhase(await readOnboardingRecord())
-}
-
 /** Records acceptance of the current terms and marks setup complete. Throws on failure. */
 export async function acceptCurrentTerms(): Promise<void> {
   const api = await waitForDesktopApi()

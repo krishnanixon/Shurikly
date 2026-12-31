@@ -238,13 +238,6 @@ export interface GenerateAiTestsInput {
   categories?: AiTestCategory[]
 }
 
-export interface RunAiTestSuiteInput {
-  suiteId: string
-  variables?: Record<string, string>
-  approvedMutations: boolean
-  testIds?: string[]
-}
-
 export interface AnalyzeAiFailureInput {
   runId: string
   testId: string

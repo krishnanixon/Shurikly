@@ -17,15 +17,7 @@ import { failureAnalysisService } from '../ai-engineer/failure-analysis.service'
 import { aiEngineerRepository } from '../ai-engineer/ai-engineer.repository'
 import { aiEngineerProvider } from '../ai-engineer/ai-engineer-provider'
 import { logger } from '../infra/logger.service'
-
-function success<T>(data?: T): IpcResult<T> {
-  return { success: true, data }
-}
-
-function failure<T>(error: string): IpcResult<T> {
-  logger.error(error, 'IPC')
-  return { success: false, error }
-}
+import { failure, success } from './result'
 
 export function registerAiEngineerHandlers(): void {
   ipcMain.handle(IPC_CHANNELS.AI_ENGINEER_GET_CONFIG, () => {
@@ -77,16 +69,6 @@ export function registerAiEngineerHandlers(): void {
     }
   })
 
-  ipcMain.handle(IPC_CHANNELS.AI_ENGINEER_GET_ANALYSIS, (_e, id: string) => {
-    try {
-      const record = analysisService.getAnalysis(id)
-      if (!record) return failure('Analysis not found')
-      return success(record)
-    } catch (e) {
-      return failure(e instanceof Error ? e.message : 'Failed to get analysis')
-    }
-  })
-
   ipcMain.handle(IPC_CHANNELS.AI_ENGINEER_GENERATE_TESTS, async (_e, input: GenerateAiTestsInput) => {
     try {
       if (!input?.analysisId) return failure('analysisId is required')
@@ -104,16 +86,6 @@ export function registerAiEngineerHandlers(): void {
     }
   })
 
-  ipcMain.handle(IPC_CHANNELS.AI_ENGINEER_GET_SUITE, (_e, id: string) => {
-    try {
-      const suite = aiEngineerRepository.getSuite(id)
-      if (!suite) return failure('Suite not found')
-      return success(suite)
-    } catch (e) {
-      return failure(e instanceof Error ? e.message : 'Failed to get suite')
-    }
-  })
-
   ipcMain.handle(IPC_CHANNELS.AI_ENGINEER_SAVE_RUN, (_e, run: AiTestRun) => {
     try {
       if (!run?.id) return failure('Invalid run')
@@ -128,16 +100,6 @@ export function registerAiEngineerHandlers(): void {
       return success(aiEngineerRepository.listRuns())
     } catch (e) {
       return failure(e instanceof Error ? e.message : 'Failed to list runs')
-    }
-  })
-
-  ipcMain.handle(IPC_CHANNELS.AI_ENGINEER_GET_RUN, (_e, id: string) => {
-    try {
-      const run = aiEngineerRepository.getRun(id)
-      if (!run) return failure('Run not found')
-      return success(run)
-    } catch (e) {
-      return failure(e instanceof Error ? e.message : 'Failed to get run')
     }
   })
 

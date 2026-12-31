@@ -3,7 +3,6 @@ import type {
   AIProviderConfigPatch,
   AIProviderId,
   AIModelOption,
-  AIProviderMetric,
   AIRuntimeStatus,
   AITestConnectionResult,
   AssistantMessage,
@@ -88,7 +87,6 @@ import type { McpInvokeMessage, McpInvokeResult, McpServerConfigPatch, McpServer
 export interface ElectronAPI {
   app: {
     getVersion: () => Promise<string>
-    getPath: (name: string) => Promise<string>
     openExternal: (url: string) => Promise<void>
     getPathForFile: (file: File) => string
     onNavigate: (callback: (path: string) => void) => () => void
@@ -133,7 +131,6 @@ export interface ElectronAPI {
     getStatus: () => Promise<IpcResult<ApiKeyStatus>>
     delete: () => Promise<IpcResult>
     setFor: (providerId: AIProviderId, key: string) => Promise<IpcResult>
-    getStatusFor: (providerId: AIProviderId) => Promise<IpcResult<ApiKeyStatus>>
     deleteFor: (providerId: AIProviderId) => Promise<IpcResult>
     listStatuses: () => Promise<IpcResult<Partial<Record<AIProviderId, ApiKeyStatus>>>>
   }
@@ -143,7 +140,6 @@ export interface ElectronAPI {
     getStatus: () => Promise<IpcResult<AIRuntimeStatus>>
     testConnection: (providerId: AIProviderId) => Promise<IpcResult<AITestConnectionResult>>
     listModels: (providerId: AIProviderId) => Promise<IpcResult<AIModelOption[]>>
-    getMetrics: () => Promise<IpcResult<AIProviderMetric[]>>
     /** One assistant reply to the conversation. Secrets and environment values are removed before sending. */
     chat: (messages: AssistantMessage[], reference?: string) => Promise<IpcResult<AssistantReply>>
     cancelChat: () => Promise<IpcResult>
@@ -257,7 +253,6 @@ export interface ElectronAPI {
     logs: (id: string) => Promise<IpcResult<MockRequestLog[]>>
     clearLogs: (id: string) => Promise<IpcResult>
     testRoute: (input: MockRouteTestInput) => Promise<IpcResult<ApiExecutionResult>>
-    findPort: (payload?: { host?: string; preferred?: number }) => Promise<IpcResult<number>>
     importCollection: (input: ImportCollectionToMockInput) => Promise<IpcResult<MockServer>>
   }
   aiEngineer: {
@@ -278,13 +273,10 @@ export interface ElectronAPI {
     >
     analyze: (input: AnalyzeApiInput) => Promise<IpcResult<ApiAnalysisRecord>>
     listAnalyses: () => Promise<IpcResult<ApiAnalysisRecord[]>>
-    getAnalysis: (id: string) => Promise<IpcResult<ApiAnalysisRecord>>
     generateTests: (input: GenerateAiTestsInput) => Promise<IpcResult<AiTestSuite>>
     listSuites: () => Promise<IpcResult<AiTestSuite[]>>
-    getSuite: (id: string) => Promise<IpcResult<AiTestSuite>>
     saveRun: (run: AiTestRun) => Promise<IpcResult<AiTestRun>>
     listRuns: () => Promise<IpcResult<AiTestRun[]>>
-    getRun: (id: string) => Promise<IpcResult<AiTestRun>>
     analyzeFailure: (input: AnalyzeAiFailureInput) => Promise<IpcResult<AiFailureAnalysis>>
     listFindings: () => Promise<IpcResult<AiFinding[]>>
   }

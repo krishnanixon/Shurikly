@@ -7,7 +7,6 @@
  * not billed and can drift from OpenAI's live pricing.
  */
 
-import type { CloudProviderId } from '../types/ai'
 
 export type AiModelCategory = 'flagship' | 'reasoning' | 'efficient' | 'legacy'
 
@@ -328,21 +327,6 @@ const MODEL_INDEX: Record<string, AiModelInfo> = Object.fromEntries(
     ...OPENROUTER_MODEL_CATALOG
   ].map((m) => [m.value, m])
 )
-
-export function catalogForCloudProvider(id: CloudProviderId): AiModelInfo[] {
-  switch (id) {
-    case 'anthropic':
-      return ANTHROPIC_MODEL_CATALOG
-    case 'gemini':
-      return GEMINI_MODEL_CATALOG
-    case 'deepseek':
-      return DEEPSEEK_MODEL_CATALOG
-    case 'openrouter':
-      return OPENROUTER_MODEL_CATALOG
-    default:
-      return AI_MODEL_CATALOG
-  }
-}
 
 export function getModelInfo(model: string): AiModelInfo | undefined {
   return MODEL_INDEX[model]

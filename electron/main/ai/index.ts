@@ -157,9 +157,6 @@ class AIManager {
     return provider.listModels()
   }
 
-  getMetrics() {
-    return metricsService.getAll()
-  }
 }
 
 export const aiManager = new AIManager()

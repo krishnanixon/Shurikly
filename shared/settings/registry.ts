@@ -84,7 +84,3 @@ export function normalizeSettingsTab(value: string | null | undefined): Settings
 export function getCentralizedSettingsDomains(): SettingsDomainDefinition[] {
   return SETTINGS_DOMAINS.filter((d) => d.centralized)
 }
-
-export function getSettingsTabMeta(tabId: SettingsTabId): SettingsDomainDefinition | undefined {
-  return SETTINGS_DOMAINS.find((d) => d.settingsTab === tabId)
-}

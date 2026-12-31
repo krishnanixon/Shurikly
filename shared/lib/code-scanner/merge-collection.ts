@@ -30,11 +30,6 @@ export interface MergePlan {
   untracked: number
 }
 
-/** Which changes apply by default: new endpoints and safe updates; never overwrite edits or delete. */
-export function defaultMergeSelection(plan: MergePlan): Set<string> {
-  return new Set(plan.items.filter((i) => i.status === 'added' || i.status === 'updated').map((i) => i.key))
-}
-
 function byKey(requests: ApiRequest[]): Map<string, ApiRequest> {
   const map = new Map<string, ApiRequest>()
   for (const request of requests) if (request.scan && !map.has(request.scan.key)) map.set(request.scan.key, request)

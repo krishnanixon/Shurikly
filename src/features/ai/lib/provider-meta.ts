@@ -42,16 +42,6 @@ export const PROVIDER_ICON: Record<AIProviderId, LucideIcon> = {
   'claude-code': Sparkles
 }
 
-export function modeLabel(mode: AIMode): string {
-  return MODE_META.find((m) => m.id === mode)?.label ?? mode
-}
-
-export function formatCost(usd: number | undefined | null): string {
-  if (!usd || usd <= 0) return '$0.00'
-  if (usd < 0.01) return `$${usd.toFixed(4)}`
-  return `$${usd.toFixed(2)}`
-}
-
 export function formatMs(ms: number | undefined | null): string {
   if (!ms || ms <= 0) return '—'
   if (ms < 1000) return `${Math.round(ms)} ms`

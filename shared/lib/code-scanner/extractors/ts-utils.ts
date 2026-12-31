@@ -129,13 +129,6 @@ export function hasModifier(node: ts.Node, flag: ts.ModifierFlags): boolean {
   return (ts.getCombinedModifierFlags(node as ts.Declaration) & flag) !== 0
 }
 
-/** String value of a literal / no-substitution template, else null. */
-export function literalText(expr: ts.Expression | undefined): string | null {
-  if (!expr) return null
-  const e = skipOuter(expr)
-  return ts.isStringLiteralLike(e) ? e.text : null
-}
-
 /** Properties of an object literal by name (shorthand properties map to their identifier). */
 export function objectProps(obj: ts.ObjectLiteralExpression): Map<string, ts.Expression> {
   const props = new Map<string, ts.Expression>()

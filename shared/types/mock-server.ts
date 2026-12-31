@@ -107,11 +107,6 @@ export interface UpdateMockServerInput {
   cors?: Partial<MockCorsSettings>
 }
 
-export interface UpsertMockRouteInput {
-  serverId: string
-  route: MockRoute
-}
-
 export interface MockRouteTestInput {
   serverId: string
   routeId: string
@@ -138,15 +133,6 @@ export interface ImportCollectionToMockInput {
   }>
   createNewServer?: boolean
   serverName?: string
-}
-
-export interface MockServerExportPayload {
-  name: string
-  description?: string
-  host: string
-  port: number
-  cors: MockCorsSettings
-  routes: MockRoute[]
 }
 
 export const MOCK_STATUS_PRESETS: Array<{ code: number; label: string }> = [

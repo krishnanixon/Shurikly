@@ -112,10 +112,6 @@ export class MockServerRuntime {
     this.routeTable = new MockRouteTable(config.routes)
   }
 
-  getConfig(): MockServer {
-    return this.config
-  }
-
   updateConfig(config: MockServer): void {
     this.config = config
     this.routeTable = new MockRouteTable(config.routes)

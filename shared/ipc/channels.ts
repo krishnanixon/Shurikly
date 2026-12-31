@@ -1,6 +1,5 @@
 export const IPC_CHANNELS = {
   APP_GET_VERSION: 'app:get-version',
-  APP_GET_PATH: 'app:get-path',
   APP_OPEN_EXTERNAL: 'app:open-external',
   APP_NAVIGATE: 'app:navigate',
   APP_WINDOW_CHROME: 'app:window-chrome',
@@ -16,7 +15,6 @@ export const IPC_CHANNELS = {
   API_KEY_GET_STATUS: 'api-key:get-status',
   API_KEY_DELETE: 'api-key:delete',
   API_KEY_SET_FOR: 'api-key:set-for',
-  API_KEY_GET_STATUS_FOR: 'api-key:get-status-for',
   API_KEY_DELETE_FOR: 'api-key:delete-for',
   API_KEY_LIST_STATUSES: 'api-key:list-statuses',
   AI_GET_CONFIG: 'ai:get-config',
@@ -24,7 +22,6 @@ export const IPC_CHANNELS = {
   AI_STATUS: 'ai:status',
   AI_TEST_CONNECTION: 'ai:test-connection',
   AI_LIST_MODELS: 'ai:list-models',
-  AI_METRICS: 'ai:metrics',
   AI_CHAT_CANCEL: 'ai:chat-cancel',
   AI_CHAT: 'ai:chat',
   USAGE_SUMMARY: 'usage:summary',
@@ -90,7 +87,6 @@ export const IPC_CHANNELS = {
   MOCK_SERVER_LOGS: 'mock-server:logs',
   MOCK_SERVER_CLEAR_LOGS: 'mock-server:clear-logs',
   MOCK_SERVER_TEST_ROUTE: 'mock-server:test-route',
-  MOCK_SERVER_FIND_PORT: 'mock-server:find-port',
   MOCK_SERVER_IMPORT_COLLECTION: 'mock-server:import-collection',
   AI_ENGINEER_GET_CONFIG: 'ai-engineer:get-config',
   AI_ENGINEER_UPDATE_CONFIG: 'ai-engineer:update-config',
@@ -98,13 +94,10 @@ export const IPC_CHANNELS = {
   AI_ENGINEER_DASHBOARD: 'ai-engineer:dashboard',
   AI_ENGINEER_ANALYZE: 'ai-engineer:analyze',
   AI_ENGINEER_LIST_ANALYSES: 'ai-engineer:list-analyses',
-  AI_ENGINEER_GET_ANALYSIS: 'ai-engineer:get-analysis',
   AI_ENGINEER_GENERATE_TESTS: 'ai-engineer:generate-tests',
   AI_ENGINEER_LIST_SUITES: 'ai-engineer:list-suites',
-  AI_ENGINEER_GET_SUITE: 'ai-engineer:get-suite',
   AI_ENGINEER_SAVE_RUN: 'ai-engineer:save-run',
   AI_ENGINEER_LIST_RUNS: 'ai-engineer:list-runs',
-  AI_ENGINEER_GET_RUN: 'ai-engineer:get-run',
   AI_ENGINEER_ANALYZE_FAILURE: 'ai-engineer:analyze-failure',
   AI_ENGINEER_LIST_FINDINGS: 'ai-engineer:list-findings',
   CODE_SCANNER_PICK_FOLDER: 'code-scanner:pick-folder',
@@ -131,5 +124,3 @@ export const IPC_CHANNELS = {
   UPDATER_INSTALL: 'updater:install',
   UPDATER_STATUS: 'updater:status'
 } as const
-
-export type IpcChannel = (typeof IPC_CHANNELS)[keyof typeof IPC_CHANNELS]

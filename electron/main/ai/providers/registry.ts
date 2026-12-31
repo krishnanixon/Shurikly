@@ -31,12 +31,6 @@ export function getProvider(id: AIProviderId): AIProvider | undefined {
   return IMPLEMENTED[id]
 }
 
-export function requireProvider(id: AIProviderId): AIProvider {
-  const provider = getProvider(id)
-  if (!provider) throw new Error(`AI provider "${id}" is not available in this build.`)
-  return provider
-}
-
 export function listImplementedProviders(): AIProvider[] {
   return Object.values(IMPLEMENTED)
 }

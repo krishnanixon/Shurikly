@@ -43,8 +43,6 @@ function chainOf(expr: ts.Expression): { root: string | null; links: Link[] } | 
 export interface ValidatorReader {
   /** Example for a schema expression, or undefined when it isn't one. */
   example(expr: ts.Expression): unknown
-  /** Whether an expression (or the constant it names) is a schema. */
-  isSchema(expr: ts.Expression): boolean
   /** Field names of an object schema (for query-string schemas). */
   fields(expr: ts.Expression): string[]
 }
@@ -391,10 +389,6 @@ export function createValidatorReader(
   return {
     // The rules travel with the example object (see `attachSchema`).
     example: (expr) => attachSchema(example(expr), schema(expr)),
-    isSchema: (expr) => {
-      const value = example(expr)
-      return value !== undefined
-    },
     fields: (expr) => {
       const value = example(expr)
       return value && typeof value === 'object' && !Array.isArray(value) ? Object.keys(value) : []

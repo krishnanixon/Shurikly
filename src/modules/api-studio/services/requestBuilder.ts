@@ -52,14 +52,6 @@ export function splitUrlAndParams(url: string): { base: string; params: KeyValue
   return splitQuery(url)
 }
 
-/** Builds the display-only `base?a=1&b=2` URL for the URL bar preview. */
-export function buildDisplayUrl(base: string, params: KeyValuePair[]): string {
-  const enabled = params.filter((p) => p.enabled && p.key.trim())
-  if (enabled.length === 0) return base
-  const qs = enabled.map((p) => `${encodeURIComponent(p.key)}=${encodeURIComponent(p.value)}`).join('&')
-  return `${base}${base.includes('?') ? '&' : '?'}${qs}`
-}
-
 export interface ResolveOptions {
   timeoutMs?: number
   /** When provided, request auth/headers inherit from collection and parent folders. */
@@ -191,15 +183,4 @@ export function withUrlEncodedRows(body: RequestBody, rows: KeyValuePair[]): Req
   const oneLine = (text: string) => text.replace(/[\r\n]+/g, ' ')
   const urlEncodedRows = rows.map((row) => ({ ...row, key: oneLine(row.key), value: oneLine(row.value) }))
   return { ...body, urlEncodedRows, content: stringifyUrlEncoded(urlEncodedRows) }
-}
-
-export function isValidUrl(url: string): boolean {
-  if (!url.trim()) return false
-  try {
-    const withProtocol = /^https?:\/\//i.test(url) ? url : `https://${url}`
-    new URL(withProtocol)
-    return true
-  } catch {
-    return false
-  }
 }

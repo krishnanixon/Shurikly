@@ -53,13 +53,6 @@ export function applyConnectionCreditLimits<T extends { maxTokens?: number }>(
   }
 }
 
-/** Used by document generation: heuristic size, never above the connection cap. */
-export function resolveSectionMaxTokens(perSectionWords: number, requestMaxTokens?: number, connectionMax = 4096): number {
-  const cap = clampRequestMaxTokens(requestMaxTokens, connectionMax)
-  const heuristic = Math.round(Math.max(250, perSectionWords) * 1.35) + 400
-  return clamp(heuristic, CREDIT_MIN_TOKENS, cap)
-}
-
 export function dailyBudgetOrUnlimited(value: number | undefined): number {
   if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return 0
   return Math.round(value)

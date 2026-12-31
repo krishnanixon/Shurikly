@@ -24,22 +24,10 @@ import { registerUpdaterHandlers } from './updater.handlers'
 import { updaterService } from '../infra/updater.service'
 import { registerNetworkHandlers } from './network.handlers'
 import { registerCollectionFolderHandlers } from './collection-folder.handlers'
-
-function success<T>(data?: T): IpcResult<T> {
-  return { success: true, data }
-}
-
-function failure<T>(error: string): IpcResult<T> {
-  logger.error(error, 'IPC')
-  return { success: false, error }
-}
+import { failure, success } from './result'
 
 export function registerIpcHandlers(getMainWindow: () => BrowserWindow | null): void {
   ipcMain.handle(IPC_CHANNELS.APP_GET_VERSION, () => app.getVersion())
-
-  ipcMain.handle(IPC_CHANNELS.APP_GET_PATH, (_e, name: string) => {
-    return app.getPath(name as Parameters<typeof app.getPath>[0])
-  })
 
   ipcMain.handle(IPC_CHANNELS.APP_OPEN_EXTERNAL, async (_e, url: string) => {
     await shell.openExternal(url)
@@ -174,10 +162,6 @@ export function registerIpcHandlers(getMainWindow: () => BrowserWindow | null): 
     }
   })
 
-  ipcMain.handle(IPC_CHANNELS.API_KEY_GET_STATUS_FOR, (_e, providerId: AIProviderId) => {
-    return success(apiKeyService.getProviderStatus(providerId))
-  })
-
   ipcMain.handle(IPC_CHANNELS.API_KEY_DELETE_FOR, (_e, providerId: AIProviderId) => {
     try {
       apiKeyService.deleteProviderKey(providerId)
@@ -243,14 +227,6 @@ export function registerIpcHandlers(getMainWindow: () => BrowserWindow | null): 
   ipcMain.handle(IPC_CHANNELS.AI_CHAT_CANCEL, () => {
     cancelAssistantReply()
     return success()
-  })
-
-  ipcMain.handle(IPC_CHANNELS.AI_METRICS, () => {
-    try {
-      return success(aiManager.getMetrics())
-    } catch (e) {
-      return failure(e instanceof Error ? e.message : 'Failed to load AI metrics')
-    }
   })
 
   ipcMain.handle(IPC_CHANNELS.USAGE_SUMMARY, async () => {

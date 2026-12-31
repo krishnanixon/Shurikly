@@ -97,9 +97,3 @@ export function schemaExample(input: unknown, root: unknown = input, depth = 0, 
   if (type === 'string') return formatExample(typeof schema.format === 'string' ? schema.format : undefined) ?? ''
   return undefined
 }
-
-/** Top-level property names of an object schema (for query-string schemas). */
-export function schemaPropertyNames(input: unknown, root: unknown = input): string[] {
-  const schema = resolveRef(input, root)
-  return isRecord(schema) && isRecord(schema.properties) ? Object.keys(schema.properties) : []
-}

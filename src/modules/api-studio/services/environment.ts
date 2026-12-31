@@ -100,27 +100,6 @@ export function createEmptyEnvironment(name = 'New Environment'): Omit<ApiEnviro
   return { name, variables: [], createdAt: now, updatedAt: now }
 }
 
-/** Returns every `{{key}}` token referenced by a request, for "undefined variable" hints. */
-export function extractVariableNames(request: ApiRequest): string[] {
-  const names = new Set<string>()
-  const scan = (value?: string) => {
-    if (!value) return
-    for (const match of value.matchAll(VARIABLE_PATTERN)) names.add(match[1])
-  }
-  scan(request.url)
-  request.headers.forEach((h) => (scan(h.key), scan(h.value)))
-  request.queryParams.forEach((p) => (scan(p.key), scan(p.value)))
-  request.pathParams?.forEach((p) => (scan(p.key), scan(p.value)))
-  scan(request.body.content)
-  scan(request.graphql?.query)
-  scan(request.graphql?.variables)
-  scan(request.graphql?.operationName)
-  for (const value of Object.values(request.auth)) {
-    if (typeof value === 'string') scan(value)
-  }
-  return [...names]
-}
-
 /** Serialises an environment to the Postman environment JSON shape (`{ name, values: [...] }`). */
 export function exportEnvironmentJson(env: Pick<ApiEnvironment, 'name' | 'variables'>): string {
   return JSON.stringify(

@@ -75,8 +75,6 @@ export type JwtAlgorithm = 'HS256' | 'HS384' | 'HS512'
 export type OAuth1SignatureMethod = 'HMAC-SHA1' | 'HMAC-SHA256' | 'PLAINTEXT'
 export type HawkAlgorithm = 'sha256' | 'sha1'
 
-export const SIGNED_AUTH_TYPES = ['jwt', 'digest', 'oauth1', 'aws', 'hawk'] as const
-
 export function isSignedAuthType(type: AuthType): boolean {
   return type === 'jwt' || type === 'digest' || type === 'oauth1' || type === 'aws' || type === 'hawk'
 }
@@ -432,11 +430,6 @@ export interface GenerateCollectionDocumentInput {
   /** Optional deterministic markdown to refine rather than invent from scratch. */
   baseMarkdown?: string
   projectId?: string | null
-}
-
-export interface PostmanImportResult {
-  collection: ApiCollection
-  warnings: string[]
 }
 
 export interface RunPreRequestScriptInput {

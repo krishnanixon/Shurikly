@@ -13,7 +13,6 @@ ipcRenderer.on(IPC_CHANNELS.APP_WINDOW_CHROME, (_: Electron.IpcRendererEvent, st
 const api: ElectronAPI = {
   app: {
     getVersion: () => ipcRenderer.invoke(IPC_CHANNELS.APP_GET_VERSION),
-    getPath: (name: string) => ipcRenderer.invoke(IPC_CHANNELS.APP_GET_PATH, name),
     openExternal: (url: string) => ipcRenderer.invoke(IPC_CHANNELS.APP_OPEN_EXTERNAL, url),
     getPathForFile: (file: File) => {
       try {
@@ -62,8 +61,6 @@ const api: ElectronAPI = {
     getStatus: () => ipcRenderer.invoke(IPC_CHANNELS.API_KEY_GET_STATUS),
     delete: () => ipcRenderer.invoke(IPC_CHANNELS.API_KEY_DELETE),
     setFor: (providerId, key) => ipcRenderer.invoke(IPC_CHANNELS.API_KEY_SET_FOR, providerId, key),
-    getStatusFor: (providerId) =>
-      ipcRenderer.invoke(IPC_CHANNELS.API_KEY_GET_STATUS_FOR, providerId),
     deleteFor: (providerId) => ipcRenderer.invoke(IPC_CHANNELS.API_KEY_DELETE_FOR, providerId),
     listStatuses: () => ipcRenderer.invoke(IPC_CHANNELS.API_KEY_LIST_STATUSES)
   },
@@ -73,7 +70,6 @@ const api: ElectronAPI = {
     getStatus: () => ipcRenderer.invoke(IPC_CHANNELS.AI_STATUS),
     testConnection: (providerId) => ipcRenderer.invoke(IPC_CHANNELS.AI_TEST_CONNECTION, providerId),
     listModels: (providerId) => ipcRenderer.invoke(IPC_CHANNELS.AI_LIST_MODELS, providerId),
-    getMetrics: () => ipcRenderer.invoke(IPC_CHANNELS.AI_METRICS),
     chat: (messages, reference) => ipcRenderer.invoke(IPC_CHANNELS.AI_CHAT, messages, reference),
     cancelChat: () => ipcRenderer.invoke(IPC_CHANNELS.AI_CHAT_CANCEL)
   },
@@ -187,7 +183,6 @@ const api: ElectronAPI = {
     logs: (id) => ipcRenderer.invoke(IPC_CHANNELS.MOCK_SERVER_LOGS, id),
     clearLogs: (id) => ipcRenderer.invoke(IPC_CHANNELS.MOCK_SERVER_CLEAR_LOGS, id),
     testRoute: (input) => ipcRenderer.invoke(IPC_CHANNELS.MOCK_SERVER_TEST_ROUTE, input),
-    findPort: (payload) => ipcRenderer.invoke(IPC_CHANNELS.MOCK_SERVER_FIND_PORT, payload),
     importCollection: (input) => ipcRenderer.invoke(IPC_CHANNELS.MOCK_SERVER_IMPORT_COLLECTION, input)
   },
   aiEngineer: {
@@ -197,13 +192,10 @@ const api: ElectronAPI = {
     dashboard: () => ipcRenderer.invoke(IPC_CHANNELS.AI_ENGINEER_DASHBOARD),
     analyze: (input) => ipcRenderer.invoke(IPC_CHANNELS.AI_ENGINEER_ANALYZE, input),
     listAnalyses: () => ipcRenderer.invoke(IPC_CHANNELS.AI_ENGINEER_LIST_ANALYSES),
-    getAnalysis: (id) => ipcRenderer.invoke(IPC_CHANNELS.AI_ENGINEER_GET_ANALYSIS, id),
     generateTests: (input) => ipcRenderer.invoke(IPC_CHANNELS.AI_ENGINEER_GENERATE_TESTS, input),
     listSuites: () => ipcRenderer.invoke(IPC_CHANNELS.AI_ENGINEER_LIST_SUITES),
-    getSuite: (id) => ipcRenderer.invoke(IPC_CHANNELS.AI_ENGINEER_GET_SUITE, id),
     saveRun: (run) => ipcRenderer.invoke(IPC_CHANNELS.AI_ENGINEER_SAVE_RUN, run),
     listRuns: () => ipcRenderer.invoke(IPC_CHANNELS.AI_ENGINEER_LIST_RUNS),
-    getRun: (id) => ipcRenderer.invoke(IPC_CHANNELS.AI_ENGINEER_GET_RUN, id),
     analyzeFailure: (input) => ipcRenderer.invoke(IPC_CHANNELS.AI_ENGINEER_ANALYZE_FAILURE, input),
     listFindings: () => ipcRenderer.invoke(IPC_CHANNELS.AI_ENGINEER_LIST_FINDINGS)
   },

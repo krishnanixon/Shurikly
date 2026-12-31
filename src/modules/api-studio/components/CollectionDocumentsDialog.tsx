@@ -12,20 +12,8 @@ import { useApiStudioStore } from '../stores/apiStudioStore'
 import { useDocDrawerStore } from '../stores/docDrawerStore'
 import { downloadBlob } from '../services/download'
 import { fileToDocument, fitsInWorkspace, MAX_FILE_BYTES } from '../services/collectionFiles'
+import { base64ToBytes, formatBytes } from '@shared/lib/response-content'
 import type { CollectionDocument } from '../types/api.types'
-
-function formatSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`
-}
-
-function base64ToBlob(base64: string, type: string): Blob {
-  const bin = atob(base64)
-  const bytes = new Uint8Array(bin.length)
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
-  return new Blob([bytes], { type })
-}
 
 interface Props {
   open: boolean
@@ -65,7 +53,7 @@ export function CollectionDocumentsDialog({ open, onOpenChange, collectionId }: 
   useEffect(() => {
     if (!open || !previewData || !previewMime) return setPreviewUrl(null)
     if (previewMime !== 'application/pdf' && !previewMime.startsWith('image/')) return setPreviewUrl(null)
-    const url = URL.createObjectURL(base64ToBlob(previewData, previewMime))
+    const url = URL.createObjectURL(new Blob([base64ToBytes(previewData) as BlobPart], { type: previewMime }))
     setPreviewUrl(url)
     return () => URL.revokeObjectURL(url)
   }, [open, previewData, previewMime])
@@ -75,7 +63,7 @@ export function CollectionDocumentsDialog({ open, onOpenChange, collectionId }: 
     let lastId: string | null = null
     for (const file of Array.from(files)) {
       if (file.size > MAX_FILE_BYTES) {
-        toast.error(`"${file.name}" is larger than ${formatSize(MAX_FILE_BYTES)}`)
+        toast.error(`"${file.name}" is larger than ${formatBytes(MAX_FILE_BYTES)}`)
         continue
       }
       try {
@@ -112,7 +100,7 @@ export function CollectionDocumentsDialog({ open, onOpenChange, collectionId }: 
   }
 
   function download(doc: CollectionDocument) {
-    const content: BlobPart = doc.text !== undefined ? doc.text : base64ToBlob(doc.dataBase64 ?? '', doc.mimeType)
+    const content: BlobPart = doc.text !== undefined ? doc.text : new Blob([base64ToBytes(doc.dataBase64 ?? '') as BlobPart], { type: doc.mimeType })
     downloadBlob(content, doc.name, doc.mimeType)
   }
 
@@ -160,7 +148,7 @@ export function CollectionDocumentsDialog({ open, onOpenChange, collectionId }: 
                     >
                       <FileText className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                       <span className="min-w-0 flex-1 truncate">{d.name}</span>
-                      <span className="shrink-0 text-[10px] text-muted-foreground">{formatSize(d.size)}</span>
+                      <span className="shrink-0 text-[10px] text-muted-foreground">{formatBytes(d.size)}</span>
                     </button>
                   ))}
                 </div>

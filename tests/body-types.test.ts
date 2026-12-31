@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest'
-import { formatXml } from '../src/modules/api-studio/services/formatXml'
+import { formatXml } from '@shared/lib/format-xml'
 import { jsonOrText } from '../shared/lib/importers/common'
 
 describe('formatXml', () => {

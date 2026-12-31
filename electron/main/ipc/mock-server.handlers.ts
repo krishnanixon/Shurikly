@@ -12,15 +12,7 @@ import type {
 import { mockServerManager, findAvailablePort } from '../mock-server/mock-server-manager'
 import { logger } from '../infra/logger.service'
 import { activityRepository } from '../repositories/activity.repository'
-
-function success<T>(data?: T): IpcResult<T> {
-  return { success: true, data }
-}
-
-function failure<T>(error: string): IpcResult<T> {
-  logger.error(error, 'IPC')
-  return { success: false, error }
-}
+import { failure, success } from './result'
 
 export function registerMockServerHandlers(): void {
   ipcMain.handle(IPC_CHANNELS.MOCK_SERVER_LIST, () => {
@@ -165,16 +157,6 @@ export function registerMockServerHandlers(): void {
       return success(await mockServerManager.testRoute(input))
     } catch (e) {
       return failure(e instanceof Error ? e.message : 'Route test failed')
-    }
-  })
-
-  ipcMain.handle(IPC_CHANNELS.MOCK_SERVER_FIND_PORT, async (_e, payload: { host?: string; preferred?: number }) => {
-    try {
-      const host = payload?.host?.trim() || '127.0.0.1'
-      const preferred = Number.isFinite(payload?.preferred) ? Number(payload!.preferred) : 4010
-      return success(await findAvailablePort(host, preferred))
-    } catch (e) {
-      return failure(e instanceof Error ? e.message : 'Failed to find port')
     }
   })
 
