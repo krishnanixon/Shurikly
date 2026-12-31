@@ -1,6 +1,5 @@
 import OpenAI from 'openai'
 import type {
-  ChatCompletionCreateParamsStreaming,
   ChatCompletionCreateParamsNonStreaming
 } from 'openai/resources/chat/completions'
 import type { AIModelOption } from '@shared/types'
@@ -11,8 +10,7 @@ import {
   modelTokenParam
 } from '@shared/lib/ai-models'
 import { apiKeyService } from '../../infra/api-key.service'
-import { recordUsage, type OpenAiUsage } from '../../infra/usage-tracker.service'
-import { logger } from '../../infra/logger.service'
+import { recordUsage } from '../../infra/usage-tracker.service'
 import { aiConfigService } from '../config/ai-config.service'
 import { sdkRetries } from '../credit-guard'
 import type { AIChatMessage, AIChatResult, AIGenerateOptions, AIProvider, ProviderHealth } from '../types'

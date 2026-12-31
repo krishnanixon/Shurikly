@@ -1,4 +1,5 @@
-import { ipcMain, dialog } from 'electron'
+import { ipcMain } from 'electron'
+import { showOpenDialog } from './dialogs'
 import type { BrowserWindow } from 'electron'
 import { IPC_CHANNELS } from '@shared/ipc/channels'
 import type { IpcResult } from '@shared/types'
@@ -12,7 +13,6 @@ import { codeScannerService } from '../code-scanner/code-scanner.service'
 import { codeScannerAiService } from '../code-scanner/code-scanner-ai.service'
 import { openSourceInEditor } from '../code-scanner/open-in-editor'
 import { readSourceSnippets, type SourceSnippet } from '../code-scanner/source-snippets'
-import { logger } from '../infra/logger.service'
 import { ipcSchemas, schema, validatedHandle } from './runtime-schema'
 import { failure, success } from './result'
 
@@ -21,7 +21,7 @@ export function registerCodeScannerHandlers(getMainWindow: () => BrowserWindow |
     try {
       const win = getMainWindow()
       if (!win) return failure('No active window')
-      const result = await dialog.showOpenDialog(win, {
+      const result = await showOpenDialog(win, {
         title: 'Choose a project folder to scan',
         buttonLabel: 'Scan Folder',
         properties: ['openDirectory']

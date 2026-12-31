@@ -1,7 +1,6 @@
 import { ipcMain, type BrowserWindow } from 'electron'
 import { IPC_CHANNELS } from '@shared/ipc/channels'
 import type { McpInvokeResult, McpServerConfigPatch } from '@shared/mcp/types'
-import { logger } from '../infra/logger.service'
 import { assertMcpPort } from '../mcp/config'
 import { mcpManager } from '../mcp/mcp-manager'
 import { mcpToolBridge } from '../mcp/tool-bridge'

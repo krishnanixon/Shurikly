@@ -1,8 +1,8 @@
-import { ipcMain, dialog } from 'electron'
+import { ipcMain } from 'electron'
+import { showOpenDialog, showSaveDialog } from './dialogs'
 import type { BrowserWindow } from 'electron'
 import fs from 'node:fs/promises'
 import { IPC_CHANNELS } from '@shared/ipc/channels'
-import type { IpcResult } from '@shared/types'
 import type {
   DescribeApiRequestInput,
   EnhanceApiRequestInput,
@@ -24,7 +24,6 @@ import { scriptRunnerService } from '../api-studio/script-runner.service'
 import { oauth2Service } from '../api-studio/oauth2.service'
 import { readBrunoFolder } from '../api-studio/bruno-folder'
 import { apiStudioAIService } from '../api-studio/api-studio-ai.service'
-import { logger } from '../infra/logger.service'
 import { activityRepository } from '../repositories/activity.repository'
 import { ipcSchemas, schema, validatedHandle } from './runtime-schema'
 import { failure, success } from './result'
@@ -39,7 +38,6 @@ async function renderHtmlToPdf(html: string): Promise<Buffer> {
     return await win.webContents.printToPDF({
       printBackground: true,
       pageSize: 'A4',
-      margins: { marginType: 'default' },
       // Watermark and page numbers on every page.
       displayHeaderFooter: true,
       headerTemplate: '<span></span>',
@@ -109,9 +107,8 @@ export function registerApiStudioHandlers(getMainWindow: () => BrowserWindow | n
       if (!win) return failure('No active window')
 
       const ext = input.isBase64 ? 'bin' : input.contentType?.includes('json') ? 'json' : 'txt'
-      const result = await dialog.showSaveDialog(win, {
+      const result = await showSaveDialog(win, input.defaultName || `response.${ext}`, {
         title: 'Save Response',
-        defaultPath: input.defaultName || `response.${ext}`,
         filters: [{ name: 'All Files', extensions: ['*'] }]
       })
 
@@ -133,7 +130,7 @@ export function registerApiStudioHandlers(getMainWindow: () => BrowserWindow | n
     try {
       const win = getMainWindow()
       if (!win) return failure('No active window')
-      const result = await dialog.showOpenDialog(win, {
+      const result = await showOpenDialog(win, {
         title: 'Import Bruno Collection',
         buttonLabel: 'Import Folder',
         properties: ['openDirectory']
@@ -160,9 +157,8 @@ export function registerApiStudioHandlers(getMainWindow: () => BrowserWindow | n
       const win = getMainWindow()
       if (!win) return failure('No active window')
 
-      const result = await dialog.showSaveDialog(win, {
+      const result = await showSaveDialog(win, input.defaultName, {
         title: input.title || 'Export Collection',
-        defaultPath: input.defaultName,
         filters: input.filters?.length
           ? input.filters
           : [{ name: 'Postman Collection', extensions: ['json'] }]

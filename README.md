@@ -47,7 +47,7 @@ or the [latest release](https://github.com/krishnanixon/Shurikly/releases/latest
 | Windows 10 / 11 (x64) | `Shurikly-Setup-v1.0.0-x64.exe` |
 | Linux | `.AppImage` |
 
-Builds are not code-signed yet. On macOS, if the app is reported as damaged or from an
+macOS 13 or newer is required. Builds are not code-signed yet. On macOS, if the app is reported as damaged or from an
 unidentified developer, move it to Applications and run
 `xattr -cr /Applications/Shurikly.app` once. On Windows, choose **More info → Run anyway** in SmartScreen. On Linux,
 `chmod +x Shurikly-*.AppImage` before running it.
@@ -114,7 +114,7 @@ data is sent to that provider only when you trigger an AI action.
 
 ## Build from source
 
-Requires Node.js 20 (see `.nvmrc`) and npm 10+. Git is needed for branch compare in the
+Requires Node.js 22.12 or newer (see `.nvmrc`) and npm 10+. Git is needed for branch compare in the
 Code Scanner.
 
 ```bash

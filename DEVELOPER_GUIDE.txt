@@ -236,7 +236,7 @@ Main screens (renderer routes in src/app/App.tsx):
 4. GETTING THE CODE RUNNING
 ================================================================================
 
-Requirements: Node.js 20+ (.nvmrc pins the CI version), npm 10+, macOS,
+Requirements: Node.js 22.12+ (.nvmrc pins the CI version), npm 10+, macOS,
 Windows or Linux. No environment variables or accounts are needed.
 
   git clone https://github.com/krishnanixon/Shurikly.git

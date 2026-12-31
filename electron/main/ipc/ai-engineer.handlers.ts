@@ -1,14 +1,10 @@
 import { ipcMain } from 'electron'
 import { IPC_CHANNELS } from '@shared/ipc/channels'
-import type { IpcResult } from '@shared/types'
 import type {
   AiEngineerConfig,
-  AiFailureAnalysis,
   AiTestRun,
-  AiTestSuite,
   AnalyzeAiFailureInput,
   AnalyzeApiInput,
-  ApiAnalysisRecord,
   GenerateAiTestsInput
 } from '@shared/types/ai-engineer'
 import { analysisService } from '../ai-engineer/analysis.service'
@@ -16,7 +12,6 @@ import { testGenerationService } from '../ai-engineer/test-generation.service'
 import { failureAnalysisService } from '../ai-engineer/failure-analysis.service'
 import { aiEngineerRepository } from '../ai-engineer/ai-engineer.repository'
 import { aiEngineerProvider } from '../ai-engineer/ai-engineer-provider'
-import { logger } from '../infra/logger.service'
 import { failure, success } from './result'
 
 export function registerAiEngineerHandlers(): void {

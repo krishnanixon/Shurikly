@@ -24,7 +24,7 @@ Security problems go through [SECURITY.md](SECURITY.md), not public issues.
 
 Requirements:
 
-- Node.js 20 or newer (`.nvmrc` pins the version CI uses)
+- Node.js 22.12 or newer (`.nvmrc` pins the version CI uses)
 - npm 10+
 - macOS, Windows, or Linux
 
